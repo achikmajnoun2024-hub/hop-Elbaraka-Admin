@@ -295,8 +295,8 @@ export default function Admin() {
   if (!authorized) return <Login onLogin={login} onForgot={requestPasswordReset}/>;
 
   const normalizeSearch = (value:string) => value.toLocaleLowerCase('ar').normalize('NFKD')
-    .replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
-    .replace(/[ـ]/g,'').replace(/\\s+/g,' ').trim();
+    .replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
+    .replace(/[ـ]/g,'').replace(/\s+/g,' ').trim();
   const orderTerm = normalizeSearch(orderSearch);
   const visibleOrders = orders.filter(o => {
     const productMatch = productOrderFilter === 'all' || o.product_id === productOrderFilter;
