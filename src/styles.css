@@ -16,3 +16,15 @@
 @media(max-width:700px){.admin-top{height:66px;padding-inline:13px}.brand{font-size:15px;gap:9px}.brand-mark{width:38px;height:38px;flex-basis:38px}.admin-top>.secondary-button{padding:8px 10px;font-size:12px}.admin-wrap{padding:24px 13px 45px}.admin-title{align-items:flex-start;flex-direction:column;gap:13px}.admin-title h1{font-size:24px}.admin-stats{gap:8px;margin:18px 0}.admin-stats>div{padding:12px 10px;border-radius:12px;gap:5px}.admin-stats span{font-size:11px}.admin-stats strong{font-size:22px}.admin-panel{padding:15px;border-radius:14px}.admin-product-form{grid-template-columns:1fr;gap:14px}.admin-product-form .wide{grid-column:auto}.order-data{grid-template-columns:1fr}.order-data .wide{grid-column:auto}.order-card-head{align-items:flex-start;flex-direction:column;gap:5px}.order-card-foot{align-items:stretch}.order-card-foot select{width:100%}.orders-heading{align-items:flex-start;flex-direction:column}.orders-heading select{width:100%}.admin-tabs button{padding:12px 17px}.form-actions>*{flex:1}.admin-login-card{border-radius:17px}}
 @media(max-width:380px){.admin-stats>div{padding:10px 8px}.admin-stats span{font-size:10px}.admin-stats strong{font-size:20px}.order-card{padding:13px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Customer support inbox */
+.admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tab-count{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 5px;margin-right:5px;border-radius:20px;background:#f1e6d4;color:#78572b;font-size:11px;font-weight:700}
+.panel-subtitle{margin:-12px 0 0;color:var(--muted);font-size:12px;line-height:1.7}
+.message-inbox{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:14px}
+.customer-message-card{min-width:0;border:1px solid var(--line);border-radius:14px;padding:17px;background:linear-gradient(145deg,#fff,#fcfdfb);box-shadow:0 4px 15px #123d3206}
+.customer-message-body{margin:14px 0;padding:13px;border-radius:10px;background:#f7f9f6;color:#30483b;line-height:1.9;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.customer-message-meta{display:flex;flex-wrap:wrap;gap:8px 16px;color:#758178;font-size:12px;line-height:1.8}
+.customer-message-meta a{color:#1d6749;direction:ltr;display:inline-block}
+@media(max-width:700px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.message-inbox{grid-template-columns:1fr}.customer-message-card{padding:13px}}
