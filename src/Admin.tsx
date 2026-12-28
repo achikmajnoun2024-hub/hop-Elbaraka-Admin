@@ -5,6 +5,8 @@ import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
 
+type CustomerMessage = { id:string; customer_name:string|null; customer_phone:string|null; message:string; intent:string; status:'new'|'in_progress'|'resolved'; created_at:string; };
+
 type Order = {
   id: string; order_number: number; product_id: string; quantity: number;
   unit_price_dzd: number; customer_name: string; customer_phone: string;
@@ -66,9 +68,11 @@ export default function Admin() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState('');
-  const [tab, setTab] = useState<'products'|'orders'>('products');
+  const [tab, setTab] = useState<'products'|'orders'|'messages'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [customerMessages, setCustomerMessages] = useState<CustomerMessage[]>([]);
+  const [messageFilter, setMessageFilter] = useState('all');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState(emptyProduct);
   const [busy, setBusy] = useState(false);
@@ -134,6 +138,16 @@ export default function Admin() {
     if (error) setNotice('تعذر تحميل المنتجات.');
     else setProducts((data ?? []) as Product[]);
   }
+  async function loadCustomerMessages() {
+    const { data, error } = await supabase!.from('customer_messages').select('*').order('created_at', { ascending: false });
+    if (error) setNotice('تعذر تحميل رسائل الزبائن.');
+    else setCustomerMessages((data ?? []) as CustomerMessage[]);
+  }
+  async function updateCustomerMessage(id:string,status:CustomerMessage['status']) {
+    const { error } = await supabase!.from('customer_messages').update({status,updated_at:new Date().toISOString()}).eq('id',id);
+    setNotice(error ? 'تعذر تحديث حالة الرسالة.' : 'تم تحديث حالة الرسالة.');
+    if(!error) await loadCustomerMessages();
+  }
   async function loadOrders() {
     const { data, error } = await supabase!.from('orders')
       .select('*, products(name_ar, slug)').order('created_at', { ascending: false });
@@ -141,7 +155,7 @@ export default function Admin() {
     else setOrders((data ?? []) as Order[]);
   }
   useEffect(() => {
-    if (authorized) { void loadProducts(); void loadOrders(); }
+    if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); }
   }, [authorized]);
 
   function startEdit(product: Product) {
@@ -218,6 +232,8 @@ export default function Admin() {
   if (!authorized) return <Login onLogin={login} onForgot={requestPasswordReset}/>;
 
   const visibleOrders = orders.filter(o => filter === 'all' || o.status === filter);
+  const visibleMessages = customerMessages.filter(m => messageFilter === 'all' || m.status === messageFilter);
+  const messageStatusNames:Record<CustomerMessage['status'],string>={new:'جديدة',in_progress:'قيد المعالجة',resolved:'تم الحل'};
   const statusNames: Record<Order['status'], string> = {
     pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
     delivered: 'تم التسليم', cancelled: 'ملغى',
@@ -225,8 +241,8 @@ export default function Admin() {
   return <main className="admin-shell" dir="rtl">
     <header className="admin-top"><a href={storeUrl} className="brand"><span className="brand-mark">ب</span><span>إدارة متجر البركة<small>{email}</small></span></a><button className="secondary-button" onClick={logout}>تسجيل الخروج</button></header>
     <div className="admin-wrap"><div className="admin-title"><div><span className="eyebrow">لوحة التحكم</span><h1>مرحباً بك في إدارة المتجر</h1><p>تحكم في منتجاتك وطلبات الزبائن من مكان واحد.</p></div><a className="secondary-button" href={storeUrl}>عرض المتجر</a></div>
-      <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div></div>
-      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button></nav>
+      <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
+      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button><button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages()}}>رسائل الزبائن {customerMessages.filter(m=>m.status==='new').length>0&&<span className="tab-count">{customerMessages.filter(m=>m.status==='new').length}</span>}</button></nav>
       {notice && <p className="admin-notice">{notice}</p>}
       {tab==='products' ? <section className="admin-panel">
         <h2>{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2>
@@ -252,6 +268,14 @@ export default function Admin() {
         <div className="order-cards">{visibleOrders.map(o=><article className="order-card" key={o.id}><div className="order-card-head"><strong>طلب رقم #{o.order_number}</strong><span>{new Date(o.created_at).toLocaleString('ar-DZ')}</span></div><h3>{o.products?.name_ar ?? 'منتج محذوف'}</h3><div className="order-data"><span>الزبون: <b>{o.customer_name}</b></span><span>الهاتف: <a href={`tel:${o.customer_phone}`}>{o.customer_phone}</a></span><span>الولاية: {o.wilaya}</span><span>العنوان: {o.delivery_address}</span><span>الكمية: {o.quantity}</span><span>المجموع: <b>{formatPrice(o.unit_price_dzd*o.quantity)}</b></span>{o.customer_note && <span className="wide">ملاحظة: {o.customer_note}</span>}</div>
           <div className="order-card-foot"><strong>{statusNames[o.status]}</strong><select aria-label="تغيير حالة الطلب" value={o.status} onChange={e=>void updateStatus(o.id,e.target.value as Order['status'])}><option value="pending">قيد الانتظار</option><option value="confirmed">تأكيد الطلب</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">إلغاء الطلب</option></select></div>
         </article>)}{!visibleOrders.length && <p className="state">لا توجد طلبات في هذه الحالة.</p>}</div>
+      </section> : <section className="admin-panel">
+        <div className="orders-heading"><div><h2>رسائل الزبائن</h2><p className="panel-subtitle">الرسائل التي لم يستطع المساعد الإجابة عنها، وتحتاج إلى متابعة بشرية.</p></div><select value={messageFilter} onChange={e=>setMessageFilter(e.target.value)}><option value="all">كل الرسائل</option><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
+        <div className="message-inbox">{visibleMessages.map(m=><article className="customer-message-card" key={m.id}>
+          <div className="order-card-head"><strong>{m.customer_name?.trim()||'زبون بدون اسم'}</strong><span>{new Date(m.created_at).toLocaleString('ar-DZ')}</span></div>
+          <p className="customer-message-body">{m.message}</p>
+          <div className="customer-message-meta"><span>الهاتف: {m.customer_phone ? <a href={`tel:${m.customer_phone}`}>{m.customer_phone}</a> : 'لم يترك رقم هاتف'}</span><span>المصدر: مساعد المتجر</span></div>
+          <div className="order-card-foot"><strong>{messageStatusNames[m.status]}</strong><select aria-label="تغيير حالة الرسالة" value={m.status} onChange={e=>void updateCustomerMessage(m.id,e.target.value as CustomerMessage['status'])}><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
+        </article>)}{!visibleMessages.length&&<p className="state">لا توجد رسائل في هذا التصنيف.</p>}</div>
       </section>}
     </div>
   </main>;
