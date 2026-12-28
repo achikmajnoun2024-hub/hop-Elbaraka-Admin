@@ -26,16 +26,25 @@ function makeSlug(value: string) {
   return (base || 'product') + '-' + Date.now().toString(36);
 }
 
-function Login({ onLogin }: { onLogin: (email: string, password: string) => Promise<string | null> }) {
+function Login({ onLogin, onForgot }: { onLogin: (email: string, password: string) => Promise<string | null>; onForgot: (email: string) => Promise<string | null> }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [forgotBusy, setForgotBusy] = useState(false);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
   async function submit(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setError('');
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
     const result = await onLogin(email.trim(), password);
     if (result) setError(result);
     setBusy(false);
+  }
+  async function forgot() {
+    setForgotBusy(true); setError(''); setMessage('');
+    const result = await onForgot(email.trim());
+    if (result) setError(result);
+    else setMessage('إذا كان البريد مسجلاً، ستصلك رسالة استعادة كلمة المرور. افحص صندوق الوارد والرسائل غير المرغوب فيها.');
+    setForgotBusy(false);
   }
   return <main className="admin-login"><form className="admin-login-card" onSubmit={submit}>
     <span className="eyebrow">SHOP ELBARAKA · ADMIN</span><h1>دخول الإدارة</h1>
@@ -43,13 +52,18 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
     <label>البريد الإلكتروني<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label>
     <label>كلمة المرور<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     {error && <p className="error-message">{error}</p>}
+    {message && <p className="admin-notice">{message}</p>}
     <button className="primary-button full" disabled={busy}>{busy ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
+    <button type="button" className="back-link" disabled={forgotBusy || !email.trim()} onClick={forgot}>{forgotBusy ? 'جارٍ إرسال الرابط...' : 'نسيت كلمة المرور؟ أرسل رابط الاستعادة'}</button>
     <a href={storeUrl} className="back-link">العودة إلى المتجر</a>
   </form></main>;
 }
 
 export default function Admin() {
   const [checking, setChecking] = useState(true);
+  const [recoveryMode, setRecoveryMode] = useState(() => new URLSearchParams(window.location.search).get('reset') === '1');
+  const [newPassword, setNewPassword] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState('');
   const [tab, setTab] = useState<'products'|'orders'>('products');
@@ -81,11 +95,32 @@ export default function Admin() {
     let active = true;
     async function init() { await verifyAdmin(); if (active) setChecking(false); }
     void init();
-    const { data: listener } = supabase!.auth.onAuthStateChange(() => {
+    const { data: listener } = supabase!.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
       window.setTimeout(() => { if (active) void verifyAdmin().finally(() => active && setChecking(false)); }, 0);
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
+
+  async function requestPasswordReset(userEmail: string) {
+    if (!userEmail) return 'أدخل البريد الإلكتروني أولاً.';
+    const redirectTo = window.location.origin + window.location.pathname + '?reset=1';
+    const { error } = await supabase!.auth.resetPasswordForEmail(userEmail, { redirectTo });
+    return error ? 'تعذر إرسال رابط الاستعادة. تحقق من إعدادات رابط إعادة التوجيه في Supabase ثم أعد المحاولة.' : null;
+  }
+
+  async function saveNewPassword() {
+    if (newPassword.length < 8) { setNotice('كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.'); return; }
+    setRecoveryBusy(true);
+    const { error } = await supabase!.auth.updateUser({ password: newPassword });
+    setRecoveryBusy(false);
+    if (error) { setNotice('تعذر تحديث كلمة المرور. أعد طلب رابط استعادة جديد.'); return; }
+    setNewPassword('');
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setRecoveryMode(false);
+    setNotice('تم تحديث كلمة المرور بنجاح. يمكنك الآن استخدام كلمة المرور الجديدة.');
+    await verifyAdmin();
+  }
 
   async function login(userEmail: string, password: string) {
     const { error } = await supabase!.auth.signInWithPassword({ email: userEmail, password });
@@ -178,8 +213,9 @@ export default function Admin() {
   }
   async function logout() { await supabase!.auth.signOut(); setAuthorized(false); }
 
+  if (recoveryMode) return <main className="admin-login"><form className="admin-login-card" onSubmit={e=>{e.preventDefault(); void saveNewPassword();}}><span className="eyebrow">SHOP ELBARAKA · ADMIN</span><h1>تعيين كلمة مرور جديدة</h1><p>أدخل كلمة مرور جديدة لحساب المدير.</p><label>كلمة المرور الجديدة<input type="password" minLength={8} autoComplete="new-password" required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>{notice && <p className="error-message">{notice}</p>}<button className="primary-button full" disabled={recoveryBusy}>{recoveryBusy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}</button></form></main>;
   if (checking) return <main className="state">جارٍ التحقق من صلاحيات المدير...</main>;
-  if (!authorized) return <Login onLogin={login}/>;
+  if (!authorized) return <Login onLogin={login} onForgot={requestPasswordReset}/>;
 
   const visibleOrders = orders.filter(o => filter === 'all' || o.status === filter);
   const statusNames: Record<Order['status'], string> = {
