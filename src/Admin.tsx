@@ -204,18 +204,33 @@ export default function Admin() {
   }
 
   async function loadProducts() {
-    const { data, error } = await supabase!.from('products').select('*').order('created_at', { ascending: false });
-    if (error) setNotice('تعذر تحميل المنتجات.');
-    else setProducts((data ?? []) as Product[]);
-    const { data: clickRows } = await supabase!.from('affiliate_clicks').select('product_id');
-    const counts: Record<string,number> = {};
-    (clickRows ?? []).forEach((row: {product_id:string}) => { counts[row.product_id] = (counts[row.product_id] ?? 0) + 1; });
-    setAffiliateClickCounts(counts);
+    try {
+      const { data, error } = await supabase!.from('products').select('*').order('created_at', { ascending: false });
+      if (error) {
+        setNotice('تعذر تحميل المنتجات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
+        return;
+      }
+      setProducts((data ?? []) as Product[]);
+      const { data: clickRows, error: clicksError } = await supabase!.from('affiliate_clicks').select('product_id');
+      if (clicksError) {
+        setNotice('تم تحميل المنتجات، لكن تعذر تحديث إحصائيات روابط الشركاء.');
+        return;
+      }
+      const counts: Record<string,number> = {};
+      (clickRows ?? []).forEach((row: {product_id:string}) => { counts[row.product_id] = (counts[row.product_id] ?? 0) + 1; });
+      setAffiliateClickCounts(counts);
+    } catch {
+      setNotice('انقطع الاتصال أثناء تحميل المنتجات. حدّث القائمة للتحقق من البيانات.');
+    }
   }
   async function loadCustomerMessages() {
-    const { data, error } = await supabase!.from('customer_messages').select('*').order('created_at', { ascending: false });
-    if (error) setNotice('تعذر تحميل رسائل الزبائن.');
-    else setCustomerMessages((data ?? []) as CustomerMessage[]);
+    try {
+      const { data, error } = await supabase!.from('customer_messages').select('*').order('created_at', { ascending: false });
+      if (error) setNotice('تعذر تحميل رسائل الزبائن. تحقق من الاتصال ثم أعد المحاولة.');
+      else setCustomerMessages((data ?? []) as CustomerMessage[]);
+    } catch {
+      setNotice('انقطع الاتصال أثناء تحميل رسائل الزبائن. أعد تحديث القائمة.');
+    }
   }
   async function updateCustomerMessage(id:string,status:CustomerMessage['status']) {
     try {
@@ -227,10 +242,14 @@ export default function Admin() {
     }
   }
   async function loadOrders() {
-    const { data, error } = await supabase!.from('orders')
-      .select('*, products(name_ar, slug)').order('order_number', { ascending: false });
-    if (error) setNotice('تعذر تحميل الطلبات.');
-    else setOrders((data ?? []) as Order[]);
+    try {
+      const { data, error } = await supabase!.from('orders')
+        .select('*, products(name_ar, slug)').order('order_number', { ascending: false });
+      if (error) setNotice('تعذر تحميل الطلبات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
+      else setOrders((data ?? []) as Order[]);
+    } catch {
+      setNotice('انقطع الاتصال أثناء تحميل الطلبات. حدّث القائمة للتحقق من حالتها.');
+    }
   }
   useEffect(() => {
     if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); }
