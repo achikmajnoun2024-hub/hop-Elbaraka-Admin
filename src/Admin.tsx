@@ -78,6 +78,9 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [filter, setFilter] = useState('all');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [messageSearch, setMessageSearch] = useState('');
+  const [productSearch, setProductSearch] = useState('');
 
   async function verifyAdmin() {
     if (!supabase) return false;
@@ -231,8 +234,26 @@ export default function Admin() {
   if (checking) return <main className="state">جارٍ التحقق من صلاحيات المدير...</main>;
   if (!authorized) return <Login onLogin={login} onForgot={requestPasswordReset}/>;
 
-  const visibleOrders = orders.filter(o => filter === 'all' || o.status === filter);
-  const visibleMessages = customerMessages.filter(m => messageFilter === 'all' || m.status === messageFilter);
+  const normalizeSearch = (value:string) => value.toLocaleLowerCase('ar').normalize('NFKD')
+    .replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
+    .replace(/[ـ]/g,'').replace(/\\s+/g,' ').trim();
+  const orderTerm = normalizeSearch(orderSearch);
+  const visibleOrders = orders.filter(o => {
+    const statusMatch = filter === 'all' || o.status === filter;
+    const searchMatch = !orderTerm || [String(o.order_number),o.customer_name,o.customer_phone,o.wilaya,o.delivery_address,o.products?.name_ar ?? '']
+      .some(value => normalizeSearch(value).includes(orderTerm));
+    return statusMatch && searchMatch;
+  });
+  const messageTerm = normalizeSearch(messageSearch);
+  const visibleMessages = customerMessages.filter(m => {
+    const statusMatch = messageFilter === 'all' || m.status === messageFilter;
+    const searchMatch = !messageTerm || [m.customer_name ?? '',m.customer_phone ?? '',m.message]
+      .some(value => normalizeSearch(value).includes(messageTerm));
+    return statusMatch && searchMatch;
+  });
+  const productTerm = normalizeSearch(productSearch);
+  const visibleProducts = products.filter(p => !productTerm || [p.name_ar,p.name_fr ?? '',p.slug]
+    .some(value => normalizeSearch(value).includes(productTerm)));
   const messageStatusNames:Record<CustomerMessage['status'],string>={new:'جديدة',in_progress:'قيد المعالجة',resolved:'تم الحل'};
   const statusNames: Record<Order['status'], string> = {
     pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
@@ -259,17 +280,17 @@ export default function Admin() {
           <label className="check-label wide"><input type="checkbox" checked={draft.is_published} onChange={e=>setDraft({...draft,is_published:e.target.checked})}/> نشر المنتج في واجهة المتجر</label>
           <div className="form-actions wide"><button className="primary-button" disabled={busy}>{busy?'جارٍ الحفظ...':editing?'حفظ التعديلات':'إضافة المنتج'}</button>{editing && <button type="button" className="secondary-button" onClick={resetDraft}>إلغاء التعديل</button>}</div>
         </form>
-        <h2 className="subheading">قائمة المنتجات</h2>
+        <div className="admin-list-heading"><h2 className="subheading">قائمة المنتجات <span className="admin-result-count">{visibleProducts.length} / {products.length}</span></h2><input className="admin-search" type="search" value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث باسم المنتج أو رابطه..." aria-label="البحث في المنتجات"/><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadProducts()}>تحديث القائمة</button></div>
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المنتج</th><th>السعر النهائي</th><th>المخزون</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>
-          {products.map(p=><tr key={p.id}><td><strong>{p.name_ar}</strong><small className="slug">{p.slug}</small></td><td>{formatPrice(p.price_dzd)}</td><td>{p.stock_quantity}</td><td>{p.is_published?'منشور':'مسودة'}</td><td className="actions"><button onClick={()=>startEdit(p)}>تعديل</button><button onClick={()=>void navigator.clipboard?.writeText(`${storeUrl}#/product/${p.slug}`)}>نسخ الرابط</button><button className="danger-text" onClick={()=>void deleteProduct(p)}>حذف</button></td></tr>)}
-          {!products.length && <tr><td colSpan={5}>لا توجد منتجات بعد.</td></tr>}
+          {visibleProducts.map(p=><tr key={p.id}><td><strong>{p.name_ar}</strong><small className="slug">{p.slug}</small></td><td>{formatPrice(p.price_dzd)}</td><td>{p.stock_quantity}</td><td>{p.is_published?'منشور':'مسودة'}</td><td className="actions"><button onClick={()=>startEdit(p)}>تعديل</button><button onClick={()=>void navigator.clipboard?.writeText(`${storeUrl}#/product/${p.slug}`)}>نسخ الرابط</button><button className="danger-text" onClick={()=>void deleteProduct(p)}>حذف</button></td></tr>)}
+          {!visibleProducts.length && <tr><td colSpan={5}>{products.length ? 'لا توجد منتجات تطابق البحث.' : 'لا توجد منتجات بعد.'}</td></tr>}
         </tbody></table></div>
-      </section> : tab==='orders' ? <section className="admin-panel"><div className="orders-heading"><h2>طلبات الزبائن</h2><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select></div>
+      </section> : tab==='orders' ? <section className="admin-panel"><div className="orders-heading"><div><h2>طلبات الزبائن <span className="admin-result-count">{visibleOrders.length} / {orders.length}</span></h2><input className="admin-search" type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ابحث برقم الطلب أو الاسم أو الهاتف أو الولاية..." aria-label="البحث في الطلبات"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadOrders()}>تحديث</button><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select></div>
         <div className="order-cards">{visibleOrders.map(o=><article className="order-card" key={o.id}><div className="order-card-head"><strong>طلب رقم #{o.order_number}</strong><span>{new Date(o.created_at).toLocaleString('ar-DZ')}</span></div><h3>{o.products?.name_ar ?? 'منتج محذوف'}</h3><div className="order-data"><span>الزبون: <b>{o.customer_name}</b></span><span>الهاتف: <a href={`tel:${o.customer_phone}`}>{o.customer_phone}</a></span><span>الولاية: {o.wilaya}</span><span>العنوان: {o.delivery_address}</span><span>الكمية: {o.quantity}</span><span>المجموع: <b>{formatPrice(o.unit_price_dzd*o.quantity)}</b></span>{o.customer_note && <span className="wide">ملاحظة: {o.customer_note}</span>}</div>
           <div className="order-card-foot"><strong>{statusNames[o.status]}</strong><select aria-label="تغيير حالة الطلب" value={o.status} onChange={e=>void updateStatus(o.id,e.target.value as Order['status'])}><option value="pending">قيد الانتظار</option><option value="confirmed">تأكيد الطلب</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">إلغاء الطلب</option></select></div>
         </article>)}{!visibleOrders.length && <p className="state">لا توجد طلبات في هذه الحالة.</p>}</div>
       </section> : <section className="admin-panel">
-        <div className="orders-heading"><div><h2>رسائل الزبائن</h2><p className="panel-subtitle">الرسائل التي لم يستطع المساعد الإجابة عنها، وتحتاج إلى متابعة بشرية.</p></div><select value={messageFilter} onChange={e=>setMessageFilter(e.target.value)}><option value="all">كل الرسائل</option><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
+        <div className="orders-heading"><div><h2>رسائل الزبائن <span className="admin-result-count">{visibleMessages.length} / {customerMessages.length}</span></h2><p className="panel-subtitle">الرسائل التي تحتاج إلى متابعة بشرية.</p><input className="admin-search" type="search" value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} placeholder="ابحث في نص الرسالة أو اسم الزبون أو هاتفه..." aria-label="البحث في الرسائل"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadCustomerMessages()}>تحديث</button><select value={messageFilter} onChange={e=>setMessageFilter(e.target.value)}><option value="all">كل الرسائل</option><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
         <div className="message-inbox">{visibleMessages.map(m=><article className="customer-message-card" key={m.id}>
           <div className="order-card-head"><strong>{m.customer_name?.trim()||'زبون بدون اسم'}</strong><span>{new Date(m.created_at).toLocaleString('ar-DZ')}</span></div>
           <p className="customer-message-body">{m.message}</p>
