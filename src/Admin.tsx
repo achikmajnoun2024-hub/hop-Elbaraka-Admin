@@ -92,57 +92,115 @@ export default function Admin() {
   const [affiliateClickCounts, setAffiliateClickCounts] = useState<Record<string,number>>({});
 
   async function verifyAdmin() {
-    if (!supabase) return false;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setAuthorized(false); setEmail(''); return false; }
-    const { data, error } = await supabase.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
-    if (error || !data) {
-      await supabase.auth.signOut();
-      setAuthorized(false); setEmail('');
-      setNotice('هذا الحساب غير مصرح له بإدارة المتجر.');
+    if (!supabase) {
+      setAuthorized(false);
+      setEmail('');
       return false;
     }
-    setEmail(user.email ?? '');
-    setAuthorized(true);
-    return true;
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        setAuthorized(false);
+        setEmail('');
+        return false;
+      }
+      const { data, error } = await supabase
+        .from('admin_users')
+        .select('user_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (error || !data) {
+        await supabase.auth.signOut();
+        setAuthorized(false);
+        setEmail('');
+        setNotice(error ? 'تعذر التحقق من صلاحيات الحساب. تحقق من الاتصال ثم أعد المحاولة.' : 'هذا الحساب غير مصرح له بإدارة المتجر.');
+        return false;
+      }
+      setEmail(user.email ?? '');
+      setAuthorized(true);
+      return true;
+    } catch {
+      setAuthorized(false);
+      setEmail('');
+      setNotice('تعذر التحقق من الجلسة بسبب مشكلة اتصال. أعد تحميل الصفحة وحاول مجدداً.');
+      return false;
+    }
   }
 
   useEffect(() => {
     let active = true;
-    async function init() { await verifyAdmin(); if (active) setChecking(false); }
+    async function init() {
+      try {
+        await verifyAdmin();
+      } finally {
+        if (active) setChecking(false);
+      }
+    }
     void init();
     const { data: listener } = supabase!.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
-      window.setTimeout(() => { if (active) void verifyAdmin().finally(() => active && setChecking(false)); }, 0);
+      if (event === 'PASSWORD_RECOVERY' && active) setRecoveryMode(true);
+      if (event === 'SIGNED_OUT' && active) {
+        setAuthorized(false);
+        setEmail('');
+      }
+      window.setTimeout(() => {
+        if (!active) return;
+        void verifyAdmin().finally(() => {
+          if (active) setChecking(false);
+        });
+      }, 0);
     });
-    return () => { active = false; listener.subscription.unsubscribe(); };
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   async function requestPasswordReset(userEmail: string) {
     if (!userEmail) return 'أدخل البريد الإلكتروني أولاً.';
-    const redirectTo = 'https://achikmajnoun2024-hub.github.io/hop-Elbaraka-Admin/?reset=1';
-    const { error } = await supabase!.auth.resetPasswordForEmail(userEmail, { redirectTo });
-    return error ? `Supabase: ${error.message}` : null;
+    try {
+      const redirectTo = 'https://achikmajnoun2024-hub.github.io/hop-Elbaraka-Admin/?reset=1';
+      const { error } = await supabase!.auth.resetPasswordForEmail(userEmail, { redirectTo });
+      return error ? 'تعذر إرسال رابط الاستعادة. تحقق من الاتصال وإعدادات البريد ثم حاول مجدداً.' : null;
+    } catch {
+      return 'حدث خطأ اتصال أثناء إرسال رابط الاستعادة. حاول مجدداً.';
+    }
   }
 
   async function saveNewPassword() {
-    if (newPassword.length < 8) { setNotice('كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.'); return; }
+    if (newPassword.length < 8) {
+      setNotice('كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.');
+      return;
+    }
     setRecoveryBusy(true);
-    const { error } = await supabase!.auth.updateUser({ password: newPassword });
-    setRecoveryBusy(false);
-    if (error) { setNotice('تعذر تحديث كلمة المرور. أعد طلب رابط استعادة جديد.'); return; }
-    setNewPassword('');
-    window.history.replaceState({}, document.title, window.location.pathname);
-    setRecoveryMode(false);
-    setNotice('تم تحديث كلمة المرور بنجاح. يمكنك الآن استخدام كلمة المرور الجديدة.');
-    await verifyAdmin();
+    try {
+      const { error } = await supabase!.auth.updateUser({ password: newPassword });
+      if (error) {
+        setNotice('تعذر تحديث كلمة المرور. قد تكون جلسة الاستعادة منتهية؛ أعد طلب رابط جديد.');
+        return;
+      }
+      setNewPassword('');
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setRecoveryMode(false);
+      setNotice('تم تحديث كلمة المرور بنجاح. يمكنك الآن استخدام كلمة المرور الجديدة.');
+      await verifyAdmin();
+    } catch {
+      setNotice('حدث خطأ اتصال أثناء تحديث كلمة المرور. تحقق من الاتصال ثم حاول مجدداً.');
+    } finally {
+      setRecoveryBusy(false);
+    }
   }
 
   async function login(userEmail: string, password: string) {
-    const { error } = await supabase!.auth.signInWithPassword({ email: userEmail, password });
-    if (error) return 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.';
-    const ok = await verifyAdmin();
-    return ok ? null : 'الحساب غير مضاف إلى قائمة مديري المتجر.';
+    try {
+      const { error } = await supabase!.auth.signInWithPassword({ email: userEmail, password });
+      if (error) return 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.';
+      const ok = await verifyAdmin();
+      return ok ? null : 'الحساب غير مصرح له بإدارة المتجر، أو تعذر التحقق من صلاحياته.';
+    } catch {
+      setAuthorized(false);
+      return 'حدث خطأ اتصال أثناء تسجيل الدخول. تحقق من الإنترنت ثم حاول مجدداً.';
+    }
   }
 
   async function loadProducts() {
@@ -378,7 +436,22 @@ export default function Admin() {
     try { await navigator.clipboard.writeText(url); setNotice('تم نسخ رابط المنتج. يمكنك نشره مباشرة.'); }
     catch { window.prompt('انسخ رابط صفحة المنتج:', url); }
   }
-  async function logout() { await supabase!.auth.signOut(); setAuthorized(false); }
+  async function logout() {
+    try {
+      const { error } = await supabase!.auth.signOut();
+      if (error) {
+        setNotice('تعذر إنهاء الجلسة بشكل كامل. أعد المحاولة.');
+        return;
+      }
+      setAuthorized(false);
+      setEmail('');
+      setProducts([]);
+      setOrders([]);
+      setCustomerMessages([]);
+    } catch {
+      setNotice('حدث خطأ أثناء تسجيل الخروج. تحقق من الاتصال ثم حاول مجدداً.');
+    }
+  }
 
   if (recoveryMode) return <main className="admin-login"><form className="admin-login-card" onSubmit={e=>{e.preventDefault(); void saveNewPassword();}}><span className="eyebrow">SHOP ELBARAKA · ADMIN</span><h1>تعيين كلمة مرور جديدة</h1><p>أدخل كلمة مرور جديدة لحساب المدير.</p><label>كلمة المرور الجديدة<input type="password" minLength={8} autoComplete="new-password" required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>{notice && <p className="error-message">{notice}</p>}<button className="primary-button full" disabled={recoveryBusy}>{recoveryBusy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}</button></form></main>;
   if (checking) return <main className="state">جارٍ التحقق من صلاحيات المدير...</main>;
