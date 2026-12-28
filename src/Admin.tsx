@@ -198,7 +198,7 @@ export default function Admin() {
       const compare=draft.compare_at_price_dzd.trim()?Number(draft.compare_at_price_dzd):null;
       const commission=draft.affiliate_commission_percent.trim()?Number(draft.affiliate_commission_percent):null;
       if(!Number.isFinite(price)||price<0||(draft.product_type==='own'&&(!Number.isInteger(stock)||stock<0))||(compare!==null&&(!Number.isFinite(compare)||compare<price))){setNotice('راجع السعر والمخزون وسعر التخفيض قبل المتابعة.');return;}
-      if(draft.product_type==='affiliate'&&(!/^https?:\/\//i.test(draft.affiliate_url.trim())||(commission!==null&&(!Number.isFinite(commission)||commission<0||commission>100)))){setNotice('أدخل رابط إحالة صحيحاً، وتحقق من نسبة العمولة.');return;}
+      if(draft.product_type==='affiliate'&&(!(draft.affiliate_url.trim().startsWith('https://') || draft.affiliate_url.trim().startsWith('http://'))||(commission!==null&&(!Number.isFinite(commission)||commission<0||commission>100)))){setNotice('أدخل رابط إحالة صحيحاً، وتحقق من نسبة العمولة.');return;}
     }
     setNotice('');
     const active=document.activeElement; if(active instanceof HTMLElement) active.blur();
