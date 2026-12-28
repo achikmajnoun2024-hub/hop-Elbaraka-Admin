@@ -87,3 +87,72 @@
 .order-summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:12px;text-align:right;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;color:var(--ink)}.order-summary:hover{border-color:#b9cdbd;background:#f6faf6}.order-summary>strong{font-variant-numeric:tabular-nums;color:var(--green)}.order-summary>span,.order-summary>small{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.order-summary .order-status{font-size:11px}.summary-open{color:var(--green);font-weight:700}
 .order-detail-backdrop{position:fixed;inset:0;background:#10271f88;z-index:80;display:grid;place-items:center;padding:16px}.order-detail-dialog{width:min(680px,100%);max-height:min(88svh,850px);overflow:auto;background:#fff;border-radius:18px;padding:clamp(17px,3vw,27px);box-shadow:0 25px 80px #0003}.order-detail-product{color:var(--muted);font-size:13px;margin:0 0 17px}
 @media(max-width:650px){.wizard-progress button{font-size:0;gap:0}.wizard-progress button span{font-size:11px;width:27px;height:27px}.order-summary{grid-template-columns:auto minmax(0,1fr) auto;gap:7px}.order-summary small,.order-summary .summary-open{display:none}.order-summary .order-status{grid-column:2;justify-self:start}.wizard-actions{position:sticky;bottom:0;background:#fbfdfb;padding:12px 0 calc(12px + env(safe-area-inset-bottom));z-index:2}.order-detail-dialog{max-height:92svh}}
+
+/* Modern Elbaraka admin visual system */
+.admin-shell{background:radial-gradient(ellipse at 8% 0%,#e5eee8 0,transparent 35%),radial-gradient(ellipse at 100% 28%,#f4eadb 0,transparent 26%),#f3f6f3}
+.admin-top{background:linear-gradient(112deg,rgba(12,48,39,.97),rgba(24,78,61,.96));border-bottom:1px solid #ffffff20;box-shadow:0 9px 28px #09281f25}
+.admin-top .brand{color:#fff}.admin-top .brand small{color:#c4d8cd}.admin-top .brand-mark{background:linear-gradient(145deg,#e4c895,#bd9659);color:#173b30;box-shadow:0 8px 20px #081f193d}
+.admin-top>.secondary-button{background:#ffffff12;border-color:#ffffff35;color:#fff;backdrop-filter:blur(10px)}
+.admin-wrap{padding-top:40px}
+.admin-title h1{letter-spacing:-.5px;color:#153b30}
+.admin-title>div{position:relative}.admin-title>div:after{content:"";display:block;width:58px;height:3px;border-radius:5px;background:linear-gradient(90deg,#c49a5d,#ead7b3);margin-top:13px}
+.admin-stats>div{position:relative;overflow:hidden;background:linear-gradient(145deg,#fff 0%,#f8fbf8 100%);border:1px solid #e1eae2;border-radius:19px;box-shadow:0 8px 24px #103c2d0b;transition:transform .25s,box-shadow .25s;transform:perspective(900px) translateZ(0)}
+.admin-stats>div:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#c7a36c,#e9d8b8,#1c5948)}
+.admin-stats>div:hover{transform:perspective(900px) translateY(-4px) rotateX(1deg);box-shadow:0 16px 30px #103c2d16}
+.admin-tabs{border-bottom-color:#dce6dd;gap:9px}
+.admin-tabs button{border-radius:12px 12px 0 0;padding-inline:23px;transition:background .2s,color .2s}
+.admin-tabs button.active{background:linear-gradient(180deg,#eaf2ec,#fff);color:#154b39;border-bottom-color:#c9a66f}
+.admin-panel{border-radius:23px;border-color:#e2eae3;box-shadow:0 15px 42px #123d320a;padding:clamp(18px,3vw,32px)}
+.product-wizard{background:linear-gradient(145deg,#ffffff 0%,#f5f9f5 100%);border-color:#dbe7dd;border-radius:23px;box-shadow:0 15px 42px #123d3210;position:relative;overflow:hidden}
+.product-wizard:before{content:"";position:absolute;top:0;right:0;left:0;height:4px;background:linear-gradient(90deg,#164b39,#d9b77d,#164b39)}
+.wizard-heading h2{font-size:clamp(19px,2.2vw,25px);letter-spacing:-.3px;color:#183e32}
+.wizard-progress button{min-height:46px;border-radius:11px 11px 4px 4px;transition:background .2s,border-color .2s}
+.wizard-progress button.active{background:#edf4ee}
+.wizard-form{gap:18px}
+.wizard-form label{font-size:13px;color:#395448}
+.wizard-form input:not([type=checkbox]):not([type=file]),.wizard-form textarea,.wizard-form select{border:1px solid #d8e4da;border-radius:13px;background:#fff;box-shadow:0 2px 7px #123d3205;transition:border-color .2s,box-shadow .2s}
+.wizard-form input:focus,.wizard-form textarea:focus,.wizard-form select:focus{border-color:#4c8066;box-shadow:0 0 0 4px #1c594817}
+.wizard-actions{justify-content:flex-start;gap:12px}
+.wizard-actions .primary-button{min-width:155px;background:linear-gradient(135deg,#1b5a45,#123e32);border:1px solid #1b5a45;color:#fff;box-shadow:0 8px 18px #123d322b}
+.wizard-actions .secondary-button{min-width:110px}
+.primary-button{border-radius:13px}
+.secondary-button{border-radius:12px}
+.product-kind-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.product-kind-choices button{min-height:205px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-align:right;padding:23px;border:1px solid #dfe8e0;border-radius:19px;background:linear-gradient(145deg,#fff,#f7faf7);color:#29483a;cursor:pointer;transition:transform .25s,border-color .25s,box-shadow .25s;box-shadow:0 7px 20px #123d3208}
+.product-kind-choices button:hover{transform:translateY(-4px) perspective(900px) rotateX(1deg);box-shadow:0 17px 30px #123d3215}
+.product-kind-choices button.chosen{border-color:#4e8063;background:linear-gradient(145deg,#f0f7f1,#fff);box-shadow:0 0 0 3px #1c594815,0 14px 28px #123d3210}
+.product-kind-choices .kind-icon{width:47px;height:47px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#e5d0a8,#f5e9d0);color:#234b3b;font-size:22px;box-shadow:0 7px 16px #92713a22}
+.product-kind-choices strong{font-size:18px}.product-kind-choices small{font-size:12px;line-height:1.8;color:#75837a;max-width:340px}.product-kind-choices b{margin-top:auto;color:#1b5b43;font-size:13px}
+.product-type-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 5px}
+.product-type-tabs button{min-height:39px;padding:8px 15px;border:1px solid #dce6dd;border-radius:30px;background:#fff;color:#607269;font:inherit;font-size:12px;cursor:pointer;transition:all .2s}
+.product-type-tabs button.active{background:#174a39;border-color:#174a39;color:#fff;box-shadow:0 5px 13px #174a3925}
+.kind-pill{display:inline-flex;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+.kind-pill.own{background:#e9f3eb;color:#276044}.kind-pill.affiliate{background:#f6efe2;color:#8a642b}
+.admin-table{min-width:820px}
+.admin-table td .slug{max-width:240px}
+.actions button{border-radius:9px;min-height:37px;padding-inline:11px}
+.order-product-group{border-radius:17px;background:linear-gradient(145deg,#fff,#f8fbf8);box-shadow:0 5px 16px #123d3207}
+.order-summary{border-radius:13px;min-height:58px;transition:transform .18s,border-color .18s,box-shadow .18s}
+.order-summary:hover{transform:translateY(-2px);box-shadow:0 7px 16px #123d3210}
+.order-detail-dialog{border:1px solid #e2eae3;border-radius:23px;box-shadow:0 30px 90px #061e173d}
+.order-detail-backdrop{backdrop-filter:blur(7px)}
+/* iOS: prevent focus zoom and let the keyboard close between wizard steps */
+.admin-shell input,.admin-shell select,.admin-shell textarea,.admin-login input,.admin-login select,.admin-login textarea{font-size:16px!important;-webkit-text-size-adjust:100%;touch-action:manipulation}
+.admin-shell button,.admin-login button{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media(max-width:700px){
+ .admin-wrap{padding-top:22px}
+ .product-kind-choices{grid-template-columns:1fr}
+ .product-kind-choices button{min-height:165px;padding:18px}
+ .product-wizard{padding:15px;border-radius:18px}
+ .wizard-heading h2{font-size:19px}
+ .wizard-progress{gap:4px;margin:13px 0 19px}
+ .wizard-progress button{padding:7px 1px;border-radius:8px 8px 3px 3px}
+ .wizard-actions{position:sticky;bottom:0;z-index:5;background:linear-gradient(180deg,#f7faf7ee,#f7faf7 35%);margin-inline:-15px;padding:13px 15px calc(13px + env(safe-area-inset-bottom));border-top:1px solid #e2eae3;backdrop-filter:blur(12px)}
+ .wizard-actions>*{flex:1}
+ .admin-list-heading{margin-top:18px}
+ .admin-table-wrap{border-radius:14px}
+ .admin-panel{box-shadow:0 8px 24px #123d3208}
+ .order-summary{min-height:62px}
+}
+@media(prefers-reduced-motion:reduce){.admin-stats>div,.product-kind-choices button,.order-summary{transition:none!important;transform:none!important}}
