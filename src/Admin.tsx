@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import { supabase, formatPrice } from './lib/supabase';
 import type { Product } from './lib/supabase';
+import { getOrderRiskBand, getOrderRiskLabel, formatRiskReasons, getAuditEventLabel } from './orderRisk.js';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
 
 type CustomerMessage = { id:string; customer_name:string|null; customer_phone:string|null; message:string; intent:string; status:'new'|'in_progress'|'resolved'; created_at:string; };
+
+type OrderRiskAuditEntry = { id:number; order_id:string|null; order_number:number; event_type:'classified'|'reviewed'|'review_reopened'|'status_changed'; risk_score:number; risk_reasons:string[]; review_status:string; order_status:string; actor_id:string|null; created_at:string; };
 
 type Order = {
   id: string; order_number: number; product_id: string; quantity: number;
@@ -31,30 +34,6 @@ function makeSlug(value: string) {
   return (base || 'product') + '-' + Date.now().toString(36);
 }
 
-
-const riskReasonNames: Record<string, string> = {
-  same_phone_same_product_within_15m: 'تكرار طلب المنتج نفسه من رقم الهاتف خلال 15 دقيقة',
-  more_than_3_orders_from_phone_within_15m: 'تجاوز 3 طلبات من رقم الهاتف خلال 15 دقيقة',
-};
-
-function getOrderRiskBand(score: number): 'normal' | 'review' | 'high' {
-  if (score >= 80) return 'high';
-  if (score >= 40) return 'review';
-  return 'normal';
-}
-
-function getOrderRiskLabel(score: number): string {
-  const band = getOrderRiskBand(score);
-  if (band === 'high') return 'خطورة مرتفعة — أولوية مراجعة';
-  if (band === 'review') return 'مراجعة بشرية مطلوبة';
-  return 'مرور تلقائي — لا مؤشرات اشتباه';
-}
-
-function formatRiskReasons(reasons: string[]): string {
-  return reasons.length
-    ? reasons.map(reason => riskReasonNames[reason] ?? reason).join('، ')
-    : 'لا توجد مؤشرات اشتباه مسجلة';
-}
 
 function Login({ onLogin, onForgot }: { onLogin: (email: string, password: string) => Promise<string | null>; onForgot: (email: string) => Promise<string | null> }) {
   const [email, setEmail] = useState('');
@@ -116,6 +95,8 @@ export default function Admin() {
   const [productStep, setProductStep] = useState(0);
   const [productTypeChosen, setProductTypeChosen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [orderRiskAudit, setOrderRiskAudit] = useState<OrderRiskAuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [productOrderFilter, setProductOrderFilter] = useState('all');
   const [productKindFilter, setProductKindFilter] = useState<'all'|'own'|'affiliate'>('all');
   const [affiliateClickCounts, setAffiliateClickCounts] = useState<Record<string,number>>({});
@@ -280,6 +261,30 @@ export default function Admin() {
       setNotice('انقطع الاتصال أثناء تحميل الطلبات. حدّث القائمة للتحقق من حالتها.');
     }
   }
+  async function loadOrderRiskAudit(orderId: string) {
+    setAuditLoading(true);
+    try {
+      const { data, error } = await supabase!.from('order_risk_audit')
+        .select('id,order_id,order_number,event_type,risk_score,risk_reasons,review_status,order_status,actor_id,created_at')
+        .eq('order_id', orderId).order('created_at', { ascending: false }).limit(30);
+      if (error) {
+        setOrderRiskAudit([]);
+        setNotice('تعذر تحميل سجل قرارات الحماية لهذا الطلب.');
+      } else {
+        setOrderRiskAudit((data ?? []) as OrderRiskAuditEntry[]);
+      }
+    } catch {
+      setOrderRiskAudit([]);
+      setNotice('انقطع الاتصال أثناء تحميل سجل قرارات الحماية.');
+    } finally {
+      setAuditLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (!authorized || !selectedOrderId) { setOrderRiskAudit([]); return; }
+    void loadOrderRiskAudit(selectedOrderId);
+  }, [authorized, selectedOrderId]);
+
   useEffect(() => {
     if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); }
   }, [authorized]);
@@ -606,7 +611,7 @@ export default function Admin() {
         <div className="orders-heading"><div><h2>طلبات الزبائن <span className="admin-result-count">{visibleOrders.length} / {orders.length}</span></h2><input className="admin-search" type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ابحث برقم الطلب أو الاسم أو الهاتف..." aria-label="البحث في الطلبات"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadOrders()}>تحديث</button><select aria-label="فلترة حالة الطلب" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select><select aria-label="فلترة مراجعة الطلبات" value={reviewFilter} onChange={e=>setReviewFilter(e.target.value)}><option value="all">كل الطلبات</option><option value="needs_review">تحتاج مراجعة</option><option value="high_risk">خطورة مرتفعة (80+)</option><option value="reviewed">تمت مراجعتها</option></select><select aria-label="ترتيب الطلبات" value={orderSort} onChange={e=>setOrderSort(e.target.value as 'latest'|'risk')}><option value="latest">الأحدث أولاً</option><option value="risk">الأكثر اشتباهاً أولاً</option></select></div></div>
         <div className="order-product-filter"><label>عرض طلبات المنتج<select value={productOrderFilter} onChange={e=>setProductOrderFilter(e.target.value)}><option value="all">كل المنتجات</option>{products.map(p=><option value={p.id} key={p.id}>{p.name_ar}</option>)}</select></label></div>
         <div className="order-product-groups">{sortedOrderGroups.map(([productId,group])=><section className="order-product-group" key={productId}><header><h3>{group.name}</h3><span>{group.orders.length} طلب</span></header><div className="order-summary-list">{group.orders.map(o=><button type="button" className="order-summary" key={o.id} onClick={()=>setSelectedOrderId(o.id)}><strong>#{o.order_number}</strong><span>{o.customer_name}</span><small>{new Date(o.created_at).toLocaleDateString('ar-DZ')}</small><b className={`order-decision-badge order-decision-${getOrderRiskBand(Number(o.risk_score||0))}`}>{getOrderRiskLabel(Number(o.risk_score||0))} · {Number(o.risk_score||0)}</b>{o.review_status==='review'&&o.reviewed_at&&<small className="order-reviewed-inline">تمت المراجعة</small>}<b className={`order-status status-${o.status}`}>{statusNames[o.status]}</b><span className="summary-open">التفاصيل ←</span></button>)}</div></section>)}{!visibleOrders.length&&<p className="state">لا توجد طلبات تطابق البحث أو الفلتر.</p>}</div>
-        {selectedOrder&&<div className="order-detail-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setSelectedOrderId(null);}}><section className="order-detail-dialog" role="dialog" aria-modal="true" aria-label={'تفاصيل الطلب '+selectedOrder.order_number}><div className="wizard-heading"><div><span className="eyebrow">تفاصيل الطلب</span><h2>طلب رقم #{selectedOrder.order_number}</h2></div><button type="button" className="secondary-button" onClick={()=>setSelectedOrderId(null)}>إغلاق</button></div><p className="order-detail-product">{selectedOrder.products?.name_ar??'منتج محذوف'} · {new Date(selectedOrder.created_at).toLocaleString('ar-DZ')}</p><div className="order-data"><span>الزبون: <b>{selectedOrder.customer_name}</b></span><span>الهاتف: <a href={`tel:${selectedOrder.customer_phone}`}>{selectedOrder.customer_phone}</a></span><span>الولاية: {selectedOrder.wilaya}</span><span>البلدية: {selectedOrder.commune||'غير مسجلة في الطلبات القديمة'}</span><span className="wide">العنوان: {selectedOrder.delivery_address}</span><span className={`wide order-risk-detail order-decision-detail order-decision-${getOrderRiskBand(Number(selectedOrder.risk_score||0))}`}><b>{getOrderRiskLabel(Number(selectedOrder.risk_score||0))}</b><small>درجة الاشتباه: {Number(selectedOrder.risk_score||0)} · الأسباب: {formatRiskReasons(selectedOrder.risk_reasons||[])}</small>{selectedOrder.review_status==='review'&&<small>{selectedOrder.reviewed_at?'تمت مراجعة الطلب.':'هذا الطلب ينتظر مراجعة بشرية.'}</small>}{selectedOrder.reviewed_at&&<small>تاريخ المراجعة: {new Date(selectedOrder.reviewed_at).toLocaleString('ar-DZ')}</small>}</span><span>الكمية: <b>{selectedOrder.quantity}</b></span><span>سعر الوحدة: {formatPrice(selectedOrder.unit_price_dzd)}</span><span className="wide order-total">المبلغ النهائي شامل التوصيل: <b>{formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)}</b></span>{selectedOrder.customer_note&&<span className="wide order-customer-note">ملاحظة الزبون: {selectedOrder.customer_note}</span>}</div>{selectedOrder.review_status==='review'&&<div className="order-review-actions"><button type="button" disabled={updatingOrderId!==null} onClick={()=>void updateOrderReview(selectedOrder)}>{selectedOrder.reviewed_at?'إعادة إلى قائمة المراجعة':'تأكيد أنني راجعت الطلب'}</button></div>}<div className="order-contact-actions"><a href={`tel:${selectedOrder.customer_phone}`}>اتصال بالزبون</a><a href={'https://wa.me/'+selectedOrder.customer_phone.replace(/\D/g,'').replace(/^0/,'213')+'?text='+encodeURIComponent('السلام عليكم '+selectedOrder.customer_name+'، طلبك رقم #'+selectedOrder.order_number+' من متجر البركة. المنتج: '+(selectedOrder.products?.name_ar??'المنتج')+'. الكمية: '+selectedOrder.quantity+'. المبلغ النهائي شامل التوصيل: '+formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)+'. '+(selectedOrder.status==='pending'?'يرجى تأكيد الطلب من فضلك.':'إذا كان لديك أي استفسار نحن في خدمتك.'))} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a><button type="button" onClick={()=>void navigator.clipboard?.writeText(selectedOrder.delivery_address)}>نسخ العنوان</button></div><div className="order-card-foot"><strong className={`order-status status-${selectedOrder.status}`}>{statusNames[selectedOrder.status]}</strong><select aria-label="تغيير حالة الطلب" value={selectedOrder.status} disabled={updatingOrderId!==null} onChange={e=>void updateStatus(selectedOrder,e.target.value as Order['status'])}><option value="pending">قيد الانتظار</option><option value="confirmed">تأكيد الطلب</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">إلغاء الطلب</option></select>{updatingOrderId===selectedOrder.id&&<small className="order-saving">جارٍ التحديث...</small>}</div></section></div>}
+        {selectedOrder&&<div className="order-detail-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setSelectedOrderId(null);}}><section className="order-detail-dialog" role="dialog" aria-modal="true" aria-label={'تفاصيل الطلب '+selectedOrder.order_number}><div className="wizard-heading"><div><span className="eyebrow">تفاصيل الطلب</span><h2>طلب رقم #{selectedOrder.order_number}</h2></div><button type="button" className="secondary-button" onClick={()=>setSelectedOrderId(null)}>إغلاق</button></div><p className="order-detail-product">{selectedOrder.products?.name_ar??'منتج محذوف'} · {new Date(selectedOrder.created_at).toLocaleString('ar-DZ')}</p><div className="order-data"><span>الزبون: <b>{selectedOrder.customer_name}</b></span><span>الهاتف: <a href={`tel:${selectedOrder.customer_phone}`}>{selectedOrder.customer_phone}</a></span><span>الولاية: {selectedOrder.wilaya}</span><span>البلدية: {selectedOrder.commune||'غير مسجلة في الطلبات القديمة'}</span><span className="wide">العنوان: {selectedOrder.delivery_address}</span><span className={`wide order-risk-detail order-decision-detail order-decision-${getOrderRiskBand(Number(selectedOrder.risk_score||0))}`}><b>{getOrderRiskLabel(Number(selectedOrder.risk_score||0))}</b><small>درجة الاشتباه: {Number(selectedOrder.risk_score||0)} · الأسباب: {formatRiskReasons(selectedOrder.risk_reasons||[])}</small>{selectedOrder.review_status==='review'&&<small>{selectedOrder.reviewed_at?'تمت مراجعة الطلب.':'هذا الطلب ينتظر مراجعة بشرية.'}</small>}{selectedOrder.reviewed_at&&<small>تاريخ المراجعة: {new Date(selectedOrder.reviewed_at).toLocaleString('ar-DZ')}</small>}</span><span>الكمية: <b>{selectedOrder.quantity}</b></span><span>سعر الوحدة: {formatPrice(selectedOrder.unit_price_dzd)}</span><span className="wide order-total">المبلغ النهائي شامل التوصيل: <b>{formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)}</b></span>{selectedOrder.customer_note&&<span className="wide order-customer-note">ملاحظة الزبون: {selectedOrder.customer_note}</span>}</div><section className="order-audit-log"><h3>سجل قرارات الحماية</h3>{auditLoading?<p>جارٍ تحميل السجل...</p>:orderRiskAudit.length? <ol>{orderRiskAudit.map(entry=><li key={entry.id}><div><strong>{getAuditEventLabel(entry.event_type)}</strong><time>{new Date(entry.created_at).toLocaleString('ar-DZ')}</time></div><p>درجة الاشتباه: {entry.risk_score} · {getOrderRiskLabel(entry.risk_score)}</p><small>الأسباب: {formatRiskReasons(entry.risk_reasons||[])} · حالة الطلب: {statusNames[entry.order_status as Order['status']]??entry.order_status}</small></li>)}</ol>:<p>لا يوجد سجل سابق لهذا الطلب. يبدأ التسجيل من تاريخ تفعيل هذه الميزة.</p>}</section>{selectedOrder.review_status==='review'&&<div className="order-review-actions"><button type="button" disabled={updatingOrderId!==null} onClick={()=>void updateOrderReview(selectedOrder)}>{selectedOrder.reviewed_at?'إعادة إلى قائمة المراجعة':'تأكيد أنني راجعت الطلب'}</button></div>}<div className="order-contact-actions"><a href={`tel:${selectedOrder.customer_phone}`}>اتصال بالزبون</a><a href={'https://wa.me/'+selectedOrder.customer_phone.replace(/\D/g,'').replace(/^0/,'213')+'?text='+encodeURIComponent('السلام عليكم '+selectedOrder.customer_name+'، طلبك رقم #'+selectedOrder.order_number+' من متجر البركة. المنتج: '+(selectedOrder.products?.name_ar??'المنتج')+'. الكمية: '+selectedOrder.quantity+'. المبلغ النهائي شامل التوصيل: '+formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)+'. '+(selectedOrder.status==='pending'?'يرجى تأكيد الطلب من فضلك.':'إذا كان لديك أي استفسار نحن في خدمتك.'))} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a><button type="button" onClick={()=>void navigator.clipboard?.writeText(selectedOrder.delivery_address)}>نسخ العنوان</button></div><div className="order-card-foot"><strong className={`order-status status-${selectedOrder.status}`}>{statusNames[selectedOrder.status]}</strong><select aria-label="تغيير حالة الطلب" value={selectedOrder.status} disabled={updatingOrderId!==null} onChange={e=>void updateStatus(selectedOrder,e.target.value as Order['status'])}><option value="pending">قيد الانتظار</option><option value="confirmed">تأكيد الطلب</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">إلغاء الطلب</option></select>{updatingOrderId===selectedOrder.id&&<small className="order-saving">جارٍ التحديث...</small>}</div></section></div>}
       </section> : <section className="admin-panel">
         <div className="orders-heading"><div><h2>رسائل الزبائن <span className="admin-result-count">{visibleMessages.length} / {customerMessages.length}</span></h2><p className="panel-subtitle">الرسائل التي تحتاج إلى متابعة بشرية.</p><input className="admin-search" type="search" value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} placeholder="ابحث في نص الرسالة أو اسم الزبون أو هاتفه..." aria-label="البحث في الرسائل"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadCustomerMessages()}>تحديث</button><select value={messageFilter} onChange={e=>setMessageFilter(e.target.value)}><option value="all">كل الرسائل</option><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div></div>
         <div className="message-inbox">{visibleMessages.map(m=><article className="customer-message-card" key={m.id}>
