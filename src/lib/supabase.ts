@@ -1,0 +1,26 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
+export const supabase = isSupabaseConfigured
+  ? createClient(supabaseUrl!, supabaseKey!)
+  : null;
+
+export type Product = {
+  id: string;
+  slug: string;
+  name_ar: string;
+  name_fr: string | null;
+  description_ar: string | null;
+  description_fr: string | null;
+  price_dzd: number;
+  compare_at_price_dzd: number | null;
+  image_urls: string[];
+  stock_quantity: number;
+  is_published: boolean;
+};
+
+export const formatPrice = (price: number) =>
+  new Intl.NumberFormat('ar-DZ', { maximumFractionDigits: 0 }).format(price) + ' دج';
