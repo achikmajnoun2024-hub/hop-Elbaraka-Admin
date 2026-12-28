@@ -19,6 +19,7 @@ type Order = {
 const emptyProduct = {
   name_ar: '', name_fr: '', description_ar: '', description_fr: '',
   price_dzd: '', compare_at_price_dzd: '', stock_quantity: '1',
+  product_type: 'own' as 'own'|'affiliate', affiliate_url: '', affiliate_network: '', affiliate_commission_percent: '',
   is_published: true, image_urls: [] as string[],
 };
 
@@ -86,6 +87,8 @@ export default function Admin() {
   const [productStep, setProductStep] = useState(0);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [productOrderFilter, setProductOrderFilter] = useState('all');
+  const [productKindFilter, setProductKindFilter] = useState<'all'|'own'|'affiliate'>('all');
+  const [affiliateClickCounts, setAffiliateClickCounts] = useState<Record<string,number>>({});
 
   async function verifyAdmin() {
     if (!supabase) return false;
@@ -145,6 +148,10 @@ export default function Admin() {
     const { data, error } = await supabase!.from('products').select('*').order('created_at', { ascending: false });
     if (error) setNotice('تعذر تحميل المنتجات.');
     else setProducts((data ?? []) as Product[]);
+    const { data: clickRows } = await supabase!.from('affiliate_clicks').select('product_id');
+    const counts: Record<string,number> = {};
+    (clickRows ?? []).forEach((row: {product_id:string}) => { counts[row.product_id] = (counts[row.product_id] ?? 0) + 1; });
+    setAffiliateClickCounts(counts);
   }
   async function loadCustomerMessages() {
     const { data, error } = await supabase!.from('customer_messages').select('*').order('created_at', { ascending: false });
@@ -169,12 +176,15 @@ export default function Admin() {
   function startEdit(product: Product) {
     setEditing(product.id);
     setProductWizardOpen(true);
-    setProductStep(0);
+    setProductStep(1);
     setDraft({
       name_ar: product.name_ar, name_fr: product.name_fr ?? '',
       description_ar: product.description_ar ?? '', description_fr: product.description_fr ?? '',
       price_dzd: String(product.price_dzd), compare_at_price_dzd: product.compare_at_price_dzd == null ? '' : String(product.compare_at_price_dzd),
       stock_quantity: String(product.stock_quantity), is_published: product.is_published,
+      product_type: product.product_type ?? 'own', affiliate_url: product.affiliate_url ?? '',
+      affiliate_network: product.affiliate_network ?? '',
+      affiliate_commission_percent: product.affiliate_commission_percent == null ? '' : String(product.affiliate_commission_percent),
       image_urls: product.image_urls ?? [],
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -182,14 +192,17 @@ export default function Admin() {
   function resetDraft() { setEditing(null); setDraft(emptyProduct); setProductWizardOpen(false); setProductStep(0); }
   function advanceProductWizard(e: FormEvent) {
     e.preventDefault();
-    if (productStep === 0 && !draft.name_ar.trim()) { setNotice('أدخل اسم المنتج بالعربية للمتابعة.'); return; }
-    if (productStep === 2) {
+    if (productStep === 1 && !draft.name_ar.trim()) { setNotice('أدخل اسم المنتج بالعربية للمتابعة.'); return; }
+    if (productStep === 3) {
       const price=Number(draft.price_dzd), stock=Number(draft.stock_quantity);
       const compare=draft.compare_at_price_dzd.trim()?Number(draft.compare_at_price_dzd):null;
-      if(!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0||(compare!==null&&(!Number.isFinite(compare)||compare<price))){setNotice('راجع السعر والمخزون وسعر التخفيض قبل المتابعة.');return;}
+      const commission=draft.affiliate_commission_percent.trim()?Number(draft.affiliate_commission_percent):null;
+      if(!Number.isFinite(price)||price<0||(draft.product_type==='own'&&(!Number.isInteger(stock)||stock<0))||(compare!==null&&(!Number.isFinite(compare)||compare<price))){setNotice('راجع السعر والمخزون وسعر التخفيض قبل المتابعة.');return;}
+      if(draft.product_type==='affiliate'&&(!/^https?:\\/\\//i.test(draft.affiliate_url.trim())||(commission!==null&&(!Number.isFinite(commission)||commission<0||commission>100)))){setNotice('أدخل رابط إحالة صحيحاً، وتحقق من نسبة العمولة.');return;}
     }
     setNotice('');
-    if(productStep<4)setProductStep(step=>step+1); else void saveProduct(e);
+    const active=document.activeElement; if(active instanceof HTMLElement) active.blur();
+    if(productStep<5)setProductStep(step=>step+1); else void saveProduct(e);
   }
 
   async function uploadImages(e: ChangeEvent<HTMLInputElement>) {
@@ -214,10 +227,12 @@ export default function Admin() {
   async function saveProduct(e: FormEvent) {
     e.preventDefault();
     const price = Number(draft.price_dzd);
-    const stock = Number(draft.stock_quantity);
+    const stock = draft.product_type === 'affiliate' ? 0 : Number(draft.stock_quantity);
     const compare = draft.compare_at_price_dzd.trim() ? Number(draft.compare_at_price_dzd) : null;
-    if (!draft.name_ar.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0 ||
-      (compare !== null && (!Number.isFinite(compare) || compare < price))) {
+    const commission = draft.affiliate_commission_percent.trim() ? Number(draft.affiliate_commission_percent) : null;
+    if (!draft.name_ar.trim() || !Number.isFinite(price) || price < 0 || (draft.product_type === 'own' && (!Number.isInteger(stock) || stock < 0)) ||
+      (compare !== null && (!Number.isFinite(compare) || compare < price)) ||
+      (draft.product_type === 'affiliate' && (!/^https?:\\/\\//i.test(draft.affiliate_url.trim()) || (commission !== null && (!Number.isFinite(commission) || commission < 0 || commission > 100))))) {
       setNotice('راجع الاسم والسعر والمخزون وسعر التخفيض.'); return;
     }
     setBusy(true); setNotice('');
@@ -226,6 +241,10 @@ export default function Admin() {
       description_ar: draft.description_ar.trim() || null, description_fr: draft.description_fr.trim() || null,
       price_dzd: price, compare_at_price_dzd: compare, stock_quantity: stock,
       is_published: draft.is_published, image_urls: draft.image_urls,
+      product_type: draft.product_type,
+      affiliate_url: draft.product_type === 'affiliate' ? draft.affiliate_url.trim() : null,
+      affiliate_network: draft.product_type === 'affiliate' ? (draft.affiliate_network.trim() || null) : null,
+      affiliate_commission_percent: draft.product_type === 'affiliate' ? commission : null,
     };
     const result = editing
       ? await supabase!.from('products').update(payload).eq('id', editing)
@@ -260,6 +279,11 @@ export default function Admin() {
     }
     setUpdatingOrderId(null);
   }
+  async function copyProductLink(product: Product) {
+    const url = storeUrl + '#/product/' + product.slug;
+    try { await navigator.clipboard.writeText(url); setNotice('تم نسخ رابط المنتج. يمكنك نشره مباشرة.'); }
+    catch { window.prompt('انسخ رابط صفحة المنتج:', url); }
+  }
   async function logout() { await supabase!.auth.signOut(); setAuthorized(false); }
 
   if (recoveryMode) return <main className="admin-login"><form className="admin-login-card" onSubmit={e=>{e.preventDefault(); void saveNewPassword();}}><span className="eyebrow">SHOP ELBARAKA · ADMIN</span><h1>تعيين كلمة مرور جديدة</h1><p>أدخل كلمة مرور جديدة لحساب المدير.</p><label>كلمة المرور الجديدة<input type="password" minLength={8} autoComplete="new-password" required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>{notice && <p className="error-message">{notice}</p>}<button className="primary-button full" disabled={recoveryBusy}>{recoveryBusy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}</button></form></main>;
@@ -287,8 +311,8 @@ export default function Admin() {
     return statusMatch && searchMatch;
   });
   const productTerm = normalizeSearch(productSearch);
-  const visibleProducts = products.filter(p => !productTerm || [p.name_ar,p.name_fr ?? '',p.slug]
-    .some(value => normalizeSearch(value).includes(productTerm)));
+  const visibleProducts = products.filter(p => (productKindFilter === 'all' || (p.product_type ?? 'own') === productKindFilter) && (!productTerm || [p.name_ar,p.name_fr ?? '',p.slug]
+    .some(value => normalizeSearch(value).includes(productTerm))));
   const messageStatusNames:Record<CustomerMessage['status'],string>={new:'جديدة',in_progress:'قيد المعالجة',resolved:'تم الحل'};
   const statusNames: Record<Order['status'], string> = {
     pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
