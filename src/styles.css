@@ -216,3 +216,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .order-detail-backdrop{place-items:start center;padding:calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom))}
   .order-detail-dialog{width:100%;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:16px;border-radius:17px}
 }
+
+.order-risk-flag{display:inline-flex;align-items:center;padding:4px 8px;border-radius:8px;background:#fff0d8;color:#8a4b08;font-size:12px;font-weight:700}.order-risk-detail{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #e8b86a;border-radius:10px;background:#fff8eb;color:#7a4309}.order-risk-detail small{font-size:12px;overflow-wrap:anywhere}
