@@ -206,19 +206,31 @@ export default function Admin() {
 
   async function loadProducts() {
     try {
-      const { data, error } = await supabase!.from('products').select('*').order('created_at', { ascending: false });
-      if (error) {
-        setNotice('تعذر تحميل المنتجات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
-        return;
+      const productRows: Product[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase!.from('products').select('*')
+          .order('created_at', { ascending: false }).range(offset, offset + 499);
+        if (error) {
+          setNotice('تعذر تحميل المنتجات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
+          return;
+        }
+        productRows.push(...((data ?? []) as Product[]));
+        if ((data ?? []).length < 500) break;
       }
-      setProducts((data ?? []) as Product[]);
-      const { data: clickRows, error: clicksError } = await supabase!.from('affiliate_clicks').select('product_id');
-      if (clicksError) {
-        setNotice('تم تحميل المنتجات، لكن تعذر تحديث إحصائيات روابط الشركاء.');
-        return;
+      setProducts(productRows);
+      const clickRows: { product_id: string }[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase!.from('affiliate_clicks').select('product_id')
+          .range(offset, offset + 499);
+        if (error) {
+          setNotice('تم تحميل المنتجات، لكن تعذر تحديث إحصائيات روابط الشركاء.');
+          return;
+        }
+        clickRows.push(...(data ?? []));
+        if ((data ?? []).length < 500) break;
       }
       const counts: Record<string,number> = {};
-      (clickRows ?? []).forEach((row: {product_id:string}) => { counts[row.product_id] = (counts[row.product_id] ?? 0) + 1; });
+      clickRows.forEach((row) => { counts[row.product_id] = (counts[row.product_id] ?? 0) + 1; });
       setAffiliateClickCounts(counts);
     } catch {
       setNotice('انقطع الاتصال أثناء تحميل المنتجات. حدّث القائمة للتحقق من البيانات.');
@@ -226,9 +238,18 @@ export default function Admin() {
   }
   async function loadCustomerMessages() {
     try {
-      const { data, error } = await supabase!.from('customer_messages').select('*').order('created_at', { ascending: false });
-      if (error) setNotice('تعذر تحميل رسائل الزبائن. تحقق من الاتصال ثم أعد المحاولة.');
-      else setCustomerMessages((data ?? []) as CustomerMessage[]);
+      const rows: CustomerMessage[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase!.from('customer_messages').select('*')
+          .order('created_at', { ascending: false }).range(offset, offset + 499);
+        if (error) {
+          setNotice('تعذر تحميل رسائل الزبائن. تحقق من الاتصال ثم أعد المحاولة.');
+          return;
+        }
+        rows.push(...((data ?? []) as CustomerMessage[]));
+        if ((data ?? []).length < 500) break;
+      }
+      setCustomerMessages(rows);
     } catch {
       setNotice('انقطع الاتصال أثناء تحميل رسائل الزبائن. أعد تحديث القائمة.');
     }
@@ -244,10 +265,19 @@ export default function Admin() {
   }
   async function loadOrders() {
     try {
-      const { data, error } = await supabase!.from('orders')
-        .select('*, products(name_ar, slug)').order('order_number', { ascending: false });
-      if (error) setNotice('تعذر تحميل الطلبات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
-      else setOrders((data ?? []) as Order[]);
+      const rows: Order[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase!.from('orders')
+          .select('*, products(name_ar, slug)').order('order_number', { ascending: false })
+          .range(offset, offset + 499);
+        if (error) {
+          setNotice('تعذر تحميل الطلبات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
+          return;
+        }
+        rows.push(...((data ?? []) as Order[]));
+        if ((data ?? []).length < 500) break;
+      }
+      setOrders(rows);
     } catch {
       setNotice('انقطع الاتصال أثناء تحميل الطلبات. حدّث القائمة للتحقق من حالتها.');
     }
