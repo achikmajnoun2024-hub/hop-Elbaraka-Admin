@@ -20,6 +20,10 @@ export type Product = {
   image_urls: string[];
   stock_quantity: number;
   is_published: boolean;
+  product_type: 'own' | 'affiliate';
+  affiliate_url: string | null;
+  affiliate_network: string | null;
+  affiliate_commission_percent: number | null;
 };
 
 export const formatPrice = (price: number) =>
