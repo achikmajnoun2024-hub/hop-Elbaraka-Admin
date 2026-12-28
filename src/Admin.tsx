@@ -158,7 +158,7 @@ export default function Admin() {
   }
   async function loadOrders() {
     const { data, error } = await supabase!.from('orders')
-      .select('*, products(name_ar, slug)').order('created_at', { ascending: false });
+      .select('*, products(name_ar, slug)').order('order_number', { ascending: false });
     if (error) setNotice('تعذر تحميل الطلبات.');
     else setOrders((data ?? []) as Order[]);
   }
