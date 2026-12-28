@@ -283,10 +283,71 @@ export default function Admin() {
   }
 
   async function deleteProduct(product: Product) {
-    if (!window.confirm(`هل تريد حذف المنتج «${product.name_ar}»؟`)) return;
-    const { error } = await supabase!.from('products').delete().eq('id', product.id);
-    setNotice(error ? 'لا يمكن حذف المنتج؛ قد يكون مرتبطاً بطلبات سابقة.' : 'تم حذف المنتج.');
-    if (!error) await loadProducts();
+    if (busy) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      // Keep order history and affiliate analytics intact: both tables reference products.
+      const [ordersCheck, clicksCheck] = await Promise.all([
+        supabase!.from('orders').select('id', { count: 'exact', head: true }).eq('product_id', product.id),
+        supabase!.from('affiliate_clicks').select('id', { count: 'exact', head: true }).eq('product_id', product.id),
+      ]);
+
+      if (ordersCheck.error || clicksCheck.error) {
+        setNotice('تعذر التحقق من ارتباطات المنتج. لم يتم حذف أي شيء؛ تحقق من الاتصال ثم أعد المحاولة.');
+        return;
+      }
+
+      const orderCount = ordersCheck.count ?? 0;
+      const clickCount = clicksCheck.count ?? 0;
+
+      if (orderCount > 0 || clickCount > 0) {
+        const reasons = [
+          orderCount > 0 ? `${orderCount} طلب سابق` : '',
+          clickCount > 0 ? `${clickCount} نقرة Affiliate` : '',
+        ].filter(Boolean).join(' و');
+        if (!window.confirm(`لا يمكن حذف «${product.name_ar}» نهائياً لأنه مرتبط بـ ${reasons}. للحفاظ على سجل الطلبات والإحصائيات، هل تريد إخفاء المنتج من المتجر بدلاً من حذفه؟`)) return;
+
+        const { data, error } = await supabase!.from('products')
+          .update({ is_published: false })
+          .eq('id', product.id)
+          .select('id')
+          .maybeSingle();
+
+        if (error || !data) {
+          setNotice('تعذر إخفاء المنتج. لم يتم تأكيد أي تغيير؛ حدّث القائمة وحاول مجدداً.');
+          return;
+        }
+        setNotice('تم إخفاء المنتج من المتجر مع الاحتفاظ بسجل طلباته وإحصائياته.');
+        await loadProducts();
+        return;
+      }
+
+      if (!window.confirm(`هل تريد حذف المنتج «${product.name_ar}» نهائياً؟ لا توجد طلبات أو نقرات مرتبطة به.`)) return;
+
+      const { data, error } = await supabase!.from('products')
+        .delete()
+        .eq('id', product.id)
+        .select('id')
+        .maybeSingle();
+
+      if (error) {
+        setNotice(error.code === '23503'
+          ? 'تعذر الحذف لأن سجلاً مرتبطاً بالمنتج أُضيف أثناء العملية. حدّث القائمة؛ يمكنك إخفاء المنتج بدلاً من حذفه.'
+          : 'فشل حذف المنتج. لم يتم تأكيد الحذف؛ تحقق من الاتصال والصلاحيات ثم حدّث القائمة.');
+        return;
+      }
+      if (!data) {
+        setNotice('لم يتم العثور على المنتج أو لا تملك صلاحية حذفه. حدّث القائمة.');
+        return;
+      }
+      setNotice('تم حذف المنتج نهائياً.');
+      await loadProducts();
+    } catch {
+      setNotice('انقطع الاتصال أثناء عملية الحذف. حدّث قائمة المنتجات للتحقق من الحالة قبل إعادة المحاولة.');
+    } finally {
+      setBusy(false);
+    }
   }
   async function updateStatus(order: Order, status: Order['status']) {
     if (order.status === status || updatingOrderId) return;
