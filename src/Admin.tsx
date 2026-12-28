@@ -160,9 +160,13 @@ export default function Admin() {
     else setCustomerMessages((data ?? []) as CustomerMessage[]);
   }
   async function updateCustomerMessage(id:string,status:CustomerMessage['status']) {
-    const { error } = await supabase!.from('customer_messages').update({status,updated_at:new Date().toISOString()}).eq('id',id);
-    setNotice(error ? 'تعذر تحديث حالة الرسالة.' : 'تم تحديث حالة الرسالة.');
-    if(!error) await loadCustomerMessages();
+    try {
+      const { error } = await supabase!.from('customer_messages').update({status,updated_at:new Date().toISOString()}).eq('id',id);
+      setNotice(error ? 'تعذر تحديث حالة الرسالة.' : 'تم تحديث حالة الرسالة.');
+      if(!error) await loadCustomerMessages();
+    } catch {
+      setNotice('انقطع الاتصال أثناء تحديث الرسالة. حدّث القائمة للتحقق من حالتها.');
+    }
   }
   async function loadOrders() {
     const { data, error } = await supabase!.from('orders')
@@ -210,22 +214,37 @@ export default function Admin() {
   }
 
   async function uploadImages(e: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    if (!files.length) return;
+    const input = e.target;
+    const files = Array.from(input.files ?? []);
+    if (!files.length || busy) return;
     setBusy(true); setNotice('');
     const urls = [...draft.image_urls];
-    for (const file of files) {
-      if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
-        setNotice('يسمح بصور لا يتجاوز حجم الواحدة 5 ميغابايت.'); continue;
+    let failed = false;
+    try {
+      for (const file of files) {
+        if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+          failed = true;
+          setNotice('يسمح بصور لا يتجاوز حجم الواحدة 5 ميغابايت.');
+          continue;
+        }
+        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const path = `products/${crypto.randomUUID()}.${ext}`;
+        const { error } = await supabase!.storage.from('store-images').upload(path, file, { contentType: file.type, upsert: false });
+        if (error) {
+          failed = true;
+          setNotice('فشل رفع صورة. تحقق من الاتصال وصلاحيات التخزين.');
+          continue;
+        }
+        urls.push(supabase!.storage.from('store-images').getPublicUrl(path).data.publicUrl);
       }
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const path = `products/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase!.storage.from('store-images').upload(path, file, { contentType: file.type, upsert: false });
-      if (error) { setNotice('فشل رفع صورة. تحقق من صلاحيات التخزين.'); continue; }
-      urls.push(supabase!.storage.from('store-images').getPublicUrl(path).data.publicUrl);
+      setDraft(d => ({ ...d, image_urls: urls }));
+      if (!failed) setNotice('تم رفع الصور بنجاح.');
+    } catch {
+      setNotice('انقطع الاتصال أثناء رفع الصور. أعد المحاولة للصور التي لم تكتمل.');
+    } finally {
+      setBusy(false);
+      input.value = '';
     }
-    setDraft(d => ({ ...d, image_urls: urls }));
-    setBusy(false); e.target.value = '';
   }
 
   async function saveProduct(e: FormEvent) {
@@ -250,12 +269,17 @@ export default function Admin() {
       affiliate_network: draft.product_type === 'affiliate' ? (draft.affiliate_network.trim() || null) : null,
       affiliate_commission_percent: draft.product_type === 'affiliate' ? commission : null,
     };
-    const result = editing
-      ? await supabase!.from('products').update(payload).eq('id', editing)
-      : await supabase!.from('products').insert({ ...payload, slug: makeSlug(draft.name_ar) });
-    if (result.error) setNotice('لم يتم حفظ المنتج. تحقق من البيانات وحاول مجدداً.');
-    else { setNotice(editing ? 'تم تحديث المنتج.' : 'تمت إضافة المنتج بنجاح.'); resetDraft(); await loadProducts(); }
-    setBusy(false);
+    try {
+      const result = editing
+        ? await supabase!.from('products').update(payload).eq('id', editing)
+        : await supabase!.from('products').insert({ ...payload, slug: makeSlug(draft.name_ar) });
+      if (result.error) setNotice('لم يتم حفظ المنتج. تحقق من الاتصال والبيانات ثم حاول مجدداً.');
+      else { setNotice(editing ? 'تم تحديث المنتج.' : 'تمت إضافة المنتج بنجاح.'); resetDraft(); await loadProducts(); }
+    } catch {
+      setNotice('انقطع الاتصال أثناء حفظ المنتج. تحقق من القائمة قبل إعادة المحاولة.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function deleteProduct(product: Product) {
@@ -271,17 +295,22 @@ export default function Admin() {
       !window.confirm(`إعادة فتح الطلب #${order.order_number} ستحجز الكمية من المخزون مجدداً. هل تريد المتابعة؟`)) return;
     setUpdatingOrderId(order.id);
     setNotice('');
-    const { error } = await supabase!.from('orders').update({ status }).eq('id', order.id);
-    if (error) {
-      setNotice(error.message.toLowerCase().includes('insufficient stock')
-        ? 'لا يمكن إعادة فتح الطلب: المخزون الحالي لا يكفي للكمية المطلوبة.'
-        : 'تعذر تحديث حالة الطلب. تحقق من الاتصال ثم حدّث القائمة.');
-    } else {
-      setNotice('تم تحديث حالة الطلب والمخزون حسب الحالة الجديدة.');
-      await loadOrders();
-      await loadProducts();
+    try {
+      const { error } = await supabase!.from('orders').update({ status }).eq('id', order.id);
+      if (error) {
+        setNotice(error.message.toLowerCase().includes('insufficient stock')
+          ? 'لا يمكن إعادة فتح الطلب: المخزون الحالي لا يكفي للكمية المطلوبة.'
+          : 'تعذر تحديث حالة الطلب. تحقق من الاتصال ثم حدّث القائمة.');
+      } else {
+        setNotice('تم تحديث حالة الطلب والمخزون حسب الحالة الجديدة.');
+        await loadOrders();
+        await loadProducts();
+      }
+    } catch {
+      setNotice('انقطع الاتصال أثناء تحديث الطلب. حدّث القائمة للتحقق من حالته قبل إعادة المحاولة.');
+    } finally {
+      setUpdatingOrderId(null);
     }
-    setUpdatingOrderId(null);
   }
   async function copyProductLink(product: Product) {
     const url = storeUrl + '#/product/' + product.slug;
