@@ -223,3 +223,15 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Order review workflow */
 .order-review-actions{display:flex;gap:8px;margin:12px 0}.order-review-actions button{min-height:42px;padding:9px 15px;border:1px solid #b8d0bf;border-radius:10px;background:#edf6ef;color:#20563b;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.order-review-actions button:disabled{opacity:.55;cursor:wait}.order-risk-flag{white-space:nowrap}
 @media(max-width:700px){.admin-list-actions{grid-template-columns:1fr 1fr}.admin-list-actions>*{min-width:0}.order-review-actions button{width:100%}}
+
+/* Clear, non-destructive order risk decisions */
+.order-decision-badge{display:inline-flex;align-items:center;max-width:100%;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:700;white-space:normal}
+.order-decision-normal{background:#eaf5ee;color:#24613d;border-color:#c8e2d0}
+.order-decision-review{background:#fff5df;color:#80530a;border-color:#ecd49a}
+.order-decision-high{background:#ffebe8;color:#9b3027;border-color:#edc0b9}
+.order-reviewed-inline{color:#28734a;font-size:11px;font-weight:700}
+.order-decision-detail{border-width:1px}
+.order-decision-detail.order-decision-normal{background:#f0f7f2;border-color:#c8e2d0;color:#24613d}
+.order-decision-detail.order-decision-review{background:#fff8eb;border-color:#e8b86a;color:#7a4309}
+.order-decision-detail.order-decision-high{background:#fff1ef;border-color:#e7b1aa;color:#8f3028}
+@media(max-width:520px){.order-decision-badge{font-size:10px;padding:4px 6px}}
