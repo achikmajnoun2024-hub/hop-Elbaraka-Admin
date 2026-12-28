@@ -218,3 +218,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 
 .order-risk-flag{display:inline-flex;align-items:center;padding:4px 8px;border-radius:8px;background:#fff0d8;color:#8a4b08;font-size:12px;font-weight:700}.order-risk-detail{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #e8b86a;border-radius:10px;background:#fff8eb;color:#7a4309}.order-risk-detail small{font-size:12px;overflow-wrap:anywhere}
+
+
+/* Order review workflow */
+.order-review-actions{display:flex;gap:8px;margin:12px 0}.order-review-actions button{min-height:42px;padding:9px 15px;border:1px solid #b8d0bf;border-radius:10px;background:#edf6ef;color:#20563b;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.order-review-actions button:disabled{opacity:.55;cursor:wait}.order-risk-flag{white-space:nowrap}
+@media(max-width:700px){.admin-list-actions{grid-template-columns:1fr 1fr}.admin-list-actions>*{min-width:0}.order-review-actions button{width:100%}}
