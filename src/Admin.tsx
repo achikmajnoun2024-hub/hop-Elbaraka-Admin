@@ -316,7 +316,7 @@ export default function Admin() {
             </div>
             <div className="order-contact-actions">
               <a href={`tel:${o.customer_phone}`}>اتصال بالزبون</a>
-              <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noreferrer">واتساب</a>
+              <a href={`https://wa.me/${whatsappPhone}?text=${encodeURIComponent(`السلام عليكم ${o.customer_name}، نتواصل معك بخصوص طلبك رقم #${o.order_number} من متجر البركة. المنتج: ${o.products?.name_ar ?? "المنتج"}. الكمية: ${o.quantity}. المبلغ النهائي شامل التوصيل: ${formatPrice(o.unit_price_dzd*o.quantity)}. ${o.status === "pending" ? "يرجى تأكيد الطلب من فضلك." : "إذا كان لديك أي استفسار نحن في خدمتك."}`)}`} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a>
               <button type="button" onClick={()=>void navigator.clipboard?.writeText(o.delivery_address)}>نسخ العنوان</button>
             </div>
             <div className="order-card-foot"><strong className={`order-status status-${o.status}`}>{statusNames[o.status]}</strong>
