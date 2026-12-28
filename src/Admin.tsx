@@ -480,7 +480,7 @@ export default function Admin() {
         reviewed_by: reviewed ? null : user.id,
       }).eq('id', order.id);
       if (error) setNotice('تعذر تحديث علامة المراجعة. حدّث القائمة وحاول مجدداً.');
-      else { setNotice(reviewed ? 'تمت إعادة الطلب إلى قائمة المراجعة.' : 'تم تسجيل مراجعة الطلب.'); await loadOrders(); }
+      else { setNotice(reviewed ? 'تمت إعادة الطلب إلى قائمة المراجعة.' : 'تم تسجيل مراجعة الطلب.'); await loadOrders(); if (selectedOrderId === order.id) await loadOrderRiskAudit(order.id); }
     } catch {
       setNotice('انقطع الاتصال أثناء تحديث علامة المراجعة. حدّث القائمة للتحقق من الحالة.');
     } finally { setUpdatingOrderId(null); }
@@ -502,6 +502,7 @@ export default function Admin() {
       } else {
         setNotice('تم تحديث حالة الطلب والمخزون حسب الحالة الجديدة.');
         await loadOrders();
+        if (selectedOrderId === order.id) await loadOrderRiskAudit(order.id);
         await loadProducts();
       }
     } catch {
