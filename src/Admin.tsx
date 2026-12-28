@@ -104,9 +104,9 @@ export default function Admin() {
 
   async function requestPasswordReset(userEmail: string) {
     if (!userEmail) return 'أدخل البريد الإلكتروني أولاً.';
-    const redirectTo = window.location.origin + window.location.pathname + '?reset=1';
+    const redirectTo = 'https://achikmajnoun2024-hub.github.io/hop-Elbaraka-Admin/?reset=1';
     const { error } = await supabase!.auth.resetPasswordForEmail(userEmail, { redirectTo });
-    return error ? 'تعذر إرسال رابط الاستعادة. تحقق من إعدادات رابط إعادة التوجيه في Supabase ثم أعد المحاولة.' : null;
+    return error ? `Supabase: ${error.message}` : null;
   }
 
   async function saveNewPassword() {
