@@ -235,3 +235,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .order-decision-detail.order-decision-review{background:#fff8eb;border-color:#e8b86a;color:#7a4309}
 .order-decision-detail.order-decision-high{background:#fff1ef;border-color:#e7b1aa;color:#8f3028}
 @media(max-width:520px){.order-decision-badge{font-size:10px;padding:4px 6px}}
+
+
+/* Order risk audit history */
+.order-audit-log{margin:16px 0;padding:14px;border:1px solid #dce7df;border-radius:12px;background:#f8fbf9}
+.order-audit-log h3{margin:0 0 12px;font-size:15px}
+.order-audit-log>p{margin:0;color:var(--muted);font-size:13px}
+.order-audit-log ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.order-audit-log li{padding:10px;border:1px solid #e4ebe6;border-radius:9px;background:#fff}
+.order-audit-log li>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.order-audit-log li strong{font-size:13px}
+.order-audit-log time,.order-audit-log small,.order-audit-log li p{font-size:12px;color:var(--muted)}
+.order-audit-log li p{margin:6px 0}
+.order-audit-log small{display:block;line-height:1.6;overflow-wrap:anywhere}
