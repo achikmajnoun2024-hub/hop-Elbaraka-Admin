@@ -232,7 +232,7 @@ export default function Admin() {
     const commission = draft.affiliate_commission_percent.trim() ? Number(draft.affiliate_commission_percent) : null;
     if (!draft.name_ar.trim() || !Number.isFinite(price) || price < 0 || (draft.product_type === 'own' && (!Number.isInteger(stock) || stock < 0)) ||
       (compare !== null && (!Number.isFinite(compare) || compare < price)) ||
-      (draft.product_type === 'affiliate' && (!/^https?:\/\//i.test(draft.affiliate_url.trim()) || (commission !== null && (!Number.isFinite(commission) || commission < 0 || commission > 100))))) {
+      (draft.product_type === 'affiliate' && (!(draft.affiliate_url.trim().startsWith('https://') || draft.affiliate_url.trim().startsWith('http://')) || (commission !== null && (!Number.isFinite(commission) || commission < 0 || commission > 100))))) {
       setNotice('راجع الاسم والسعر والمخزون وسعر التخفيض.'); return;
     }
     setBusy(true); setNotice('');
