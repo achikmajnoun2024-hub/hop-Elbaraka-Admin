@@ -85,6 +85,7 @@ export default function Admin() {
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [productWizardOpen, setProductWizardOpen] = useState(false);
   const [productStep, setProductStep] = useState(0);
+  const [productTypeChosen, setProductTypeChosen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [productOrderFilter, setProductOrderFilter] = useState('all');
   const [productKindFilter, setProductKindFilter] = useState<'all'|'own'|'affiliate'>('all');
@@ -175,6 +176,7 @@ export default function Admin() {
 
   function startEdit(product: Product) {
     setEditing(product.id);
+    setProductTypeChosen(true);
     setProductWizardOpen(true);
     setProductStep(1);
     setDraft({
@@ -189,9 +191,10 @@ export default function Admin() {
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  function resetDraft() { setEditing(null); setDraft(emptyProduct); setProductWizardOpen(false); setProductStep(0); }
+  function resetDraft() { setEditing(null); setDraft(emptyProduct); setProductWizardOpen(false); setProductStep(0); setProductTypeChosen(false); }
   function advanceProductWizard(e: FormEvent) {
     e.preventDefault();
+    if (productStep === 0 && !productTypeChosen) { setNotice('اختر أولاً: منتج خاص بك أو منتج Affiliate.'); return; }
     if (productStep === 1 && !draft.name_ar.trim()) { setNotice('أدخل اسم المنتج بالعربية للمتابعة.'); return; }
     if (productStep === 3) {
       const price=Number(draft.price_dzd), stock=Number(draft.stock_quantity);
@@ -334,8 +337,8 @@ export default function Admin() {
           <div className="wizard-progress">{['النوع','الأساسيات','الوصف',draft.product_type==='affiliate'?'الإحالة':'السعر','الصور','النشر'].map((label,i)=><button type="button" key={label} disabled={Boolean(editing&&i===0)} className={i===productStep?'active':i<productStep?'done':''} onClick={()=>!editing&&i<productStep&&setProductStep(i)}><span>{i+1}</span>{label}</button>)}</div>
           <form className="admin-product-form wizard-form" onSubmit={advanceProductWizard}>
             {productStep===0&&<div className="product-kind-choices wide">
-              <button type="button" className={draft.product_type==='own'?'chosen':''} onClick={()=>setDraft({...draft,product_type:'own'})}><span className="kind-icon">◆</span><strong>منتج خاص بي</strong><small>أملكه وأبيعه مباشرة من متجر البركة، مع مخزون وطلبات وتوصيل.</small><b>بيع مباشر ←</b></button>
-              <button type="button" className={draft.product_type==='affiliate'?'chosen':''} onClick={()=>setDraft({...draft,product_type:'affiliate'})}><span className="kind-icon">↗</span><strong>منتج Affiliate</strong><small>أعرضه في متجري، وعند الشراء ينتقل الزبون إلى رابط الإحالة الخارجي.</small><b>تسويق بالعمولة ←</b></button>
+              <button type="button" className={productTypeChosen&&draft.product_type==='own'?'chosen':''} onClick={()=>{setDraft({...draft,product_type:'own'});setProductTypeChosen(true);}}><span className="kind-icon">◆</span><strong>منتج خاص بي</strong><small>أملكه وأبيعه مباشرة من متجر البركة، مع مخزون وطلبات وتوصيل.</small><b>بيع مباشر ←</b></button>
+              <button type="button" className={productTypeChosen&&draft.product_type==='affiliate'?'chosen':''} onClick={()=>{setDraft({...draft,product_type:'affiliate'});setProductTypeChosen(true);}}><span className="kind-icon">↗</span><strong>منتج Affiliate</strong><small>أعرضه في متجري، وعند الشراء ينتقل الزبون إلى رابط الإحالة الخارجي.</small><b>تسويق بالعمولة ←</b></button>
             </div>}
             {productStep===1&&<><label>اسم المنتج بالعربية<input required maxLength={180} value={draft.name_ar} onChange={e=>setDraft({...draft,name_ar:e.target.value})} placeholder="مثال: سماعات بلوتوث"/></label><label>اسم المنتج بالفرنسية (اختياري)<input value={draft.name_fr} onChange={e=>setDraft({...draft,name_fr:e.target.value})} placeholder="Nom du produit"/></label><div className="wizard-hint wide">اختر اسماً واضحاً يسهل على الزبائن العثور على المنتج.</div></>}
             {productStep===2&&<><label className="wide">وصف المنتج بالعربية<textarea rows={5} maxLength={5000} value={draft.description_ar} onChange={e=>setDraft({...draft,description_ar:e.target.value})} placeholder="اكتب أهم المميزات والمواصفات..."/></label><label className="wide">الوصف بالفرنسية (اختياري)<textarea rows={3} maxLength={5000} value={draft.description_fr} onChange={e=>setDraft({...draft,description_fr:e.target.value})}/></label></>}
