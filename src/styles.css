@@ -53,3 +53,22 @@
  .admin-list-actions .admin-refresh{width:100%}
  .admin-list-actions select{width:100%}
 }
+
+
+/* Clear order totals, customer contact shortcuts and status feedback */
+.order-total{padding:10px 12px;border-radius:10px;background:#edf4ef;color:#244b38;font-size:14px}
+.order-total b{font-size:17px;color:#174838}
+.order-customer-note{padding:10px 12px;border-right:3px solid #d5b77e;background:#fbf8f1;border-radius:8px;color:#665638}
+.order-contact-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.order-contact-actions a,.order-contact-actions button{min-height:38px;display:inline-flex;align-items:center;justify-content:center;padding:8px 13px;border:1px solid #dce7dd;border-radius:9px;background:#f3f7f3;color:#285744;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.order-contact-actions a:first-child{background:#eaf3ed}
+.order-contact-actions a:hover,.order-contact-actions button:hover{background:#e4eee6}
+.order-status{padding:6px 10px;border-radius:20px;background:#edf2ee;color:#3c614b}
+.order-status.status-pending{background:#fff5df;color:#8a642b}
+.order-status.status-confirmed{background:#eaf3ed;color:#246044}
+.order-status.status-shipped{background:#eaf0fa;color:#355b8c}
+.order-status.status-delivered{background:#e5f4eb;color:#21633f}
+.order-status.status-cancelled{background:#faecea;color:#a13e36}
+.order-saving{width:100%;color:#78867d;font-size:11px}
+.order-card-foot select:disabled{opacity:.6;cursor:wait}
+@media(max-width:480px){.order-contact-actions>*{flex:1 1 calc(50% - 8px)}.order-contact-actions button{min-width:100%}}
