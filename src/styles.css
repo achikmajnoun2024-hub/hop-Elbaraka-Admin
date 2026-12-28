@@ -197,3 +197,22 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .admin-product-card{grid-template-columns:1fr}
  .admin-product-card-media{width:100%;max-height:145px;aspect-ratio:2.4;object-fit:cover}
 }
+
+
+/* Mobile viewport, forms and dialog scrolling */
+.admin-shell input,.admin-shell select,.admin-shell textarea,
+.admin-login input,.admin-login select,.admin-login textarea{font-size:16px!important}
+.product-wizard,.wizard-form{min-width:0}
+.order-detail-backdrop{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.order-detail-dialog{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable}
+@media(max-width:700px){
+  .admin-wrap{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+  .product-wizard{scroll-margin-top:78px}
+  .wizard-form{gap:14px}
+  .wizard-form input:not([type=checkbox]):not([type=file]),
+  .wizard-form textarea,.wizard-form select{min-height:46px;max-width:100%}
+  .wizard-form textarea{min-height:110px}
+  .wizard-actions{padding-bottom:calc(13px + env(safe-area-inset-bottom))}
+  .order-detail-backdrop{place-items:start center;padding:calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom))}
+  .order-detail-dialog{width:100%;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:16px;border-radius:17px}
+}
