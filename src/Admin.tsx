@@ -233,8 +233,8 @@ export default function Admin() {
         <form className="admin-product-form" onSubmit={saveProduct}>
           <label>اسم المنتج بالعربية<input required maxLength={180} value={draft.name_ar} onChange={e=>setDraft({...draft,name_ar:e.target.value})}/></label>
           <label>اسم المنتج بالفرنسية (اختياري)<input value={draft.name_fr} onChange={e=>setDraft({...draft,name_fr:e.target.value})}/></label>
-          <label>السعر بالدينار الجزائري<input required type="number" min="0" step="1" value={draft.price_dzd} onChange={e=>setDraft({...draft,price_dzd:e.target.value})}/></label>
-          <label>السعر قبل التخفيض (اختياري)<input type="number" min="0" step="1" value={draft.compare_at_price_dzd} onChange={e=>setDraft({...draft,compare_at_price_dzd:e.target.value})}/></label>
+          <label>السعر النهائي بالدينار الجزائري (شامل التوصيل)<input required type="number" min="0" step="1" value={draft.price_dzd} onChange={e=>setDraft({...draft,price_dzd:e.target.value})}/><small>هذا هو المبلغ النهائي الذي سيظهر للزبون، ولا تضاف إليه رسوم توصيل أخرى.</small></label>
+          <label>السعر السابق قبل التخفيض (شامل التوصيل)<input type="number" min="0" step="1" value={draft.compare_at_price_dzd} onChange={e=>setDraft({...draft,compare_at_price_dzd:e.target.value})}/></label>
           <label>الكمية المتوفرة<input required type="number" min="0" step="1" value={draft.stock_quantity} onChange={e=>setDraft({...draft,stock_quantity:e.target.value})}/></label>
           <label className="wide">الوصف بالعربية<textarea rows={3} value={draft.description_ar} onChange={e=>setDraft({...draft,description_ar:e.target.value})}/></label>
           <label className="wide">الوصف بالفرنسية (اختياري)<textarea rows={2} value={draft.description_fr} onChange={e=>setDraft({...draft,description_fr:e.target.value})}/></label>
@@ -244,7 +244,7 @@ export default function Admin() {
           <div className="form-actions wide"><button className="primary-button" disabled={busy}>{busy?'جارٍ الحفظ...':editing?'حفظ التعديلات':'إضافة المنتج'}</button>{editing && <button type="button" className="secondary-button" onClick={resetDraft}>إلغاء التعديل</button>}</div>
         </form>
         <h2 className="subheading">قائمة المنتجات</h2>
-        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المنتج</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>
+        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المنتج</th><th>السعر النهائي</th><th>المخزون</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>
           {products.map(p=><tr key={p.id}><td><strong>{p.name_ar}</strong><small className="slug">{p.slug}</small></td><td>{formatPrice(p.price_dzd)}</td><td>{p.stock_quantity}</td><td>{p.is_published?'منشور':'مسودة'}</td><td className="actions"><button onClick={()=>startEdit(p)}>تعديل</button><button onClick={()=>void navigator.clipboard?.writeText(`${storeUrl}#/product/${p.slug}`)}>نسخ الرابط</button><button className="danger-text" onClick={()=>void deleteProduct(p)}>حذف</button></td></tr>)}
           {!products.length && <tr><td colSpan={5}>لا توجد منتجات بعد.</td></tr>}
         </tbody></table></div>
