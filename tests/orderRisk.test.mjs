@@ -19,7 +19,7 @@ test('risk labels are consistent with their bands', () => {
 
 test('known risk reasons are translated and unknown reasons are preserved', () => {
   assert.match(formatRiskReasons(['same_phone_same_product_within_15m']), /تكرار طلب المنتج نفسه/);
-  assert.match(formatRiskReasons(['more_than_3_orders_from_phone_within_15m']), /3 طلبات سابقة أو أكثر/);
+  assert.match(formatRiskReasons(['more_than_3_orders_from_phone_within_15m']), /3 طلبات سابقة غير ملغاة أو أكثر/);
   assert.equal(formatRiskReasons(['custom_reason']), 'custom_reason');
   assert.equal(formatRiskReasons([]), 'لا توجد مؤشرات اشتباه مسجلة');
 });
