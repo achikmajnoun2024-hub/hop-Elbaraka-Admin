@@ -1,0 +1,222 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent, ChangeEvent } from 'react';
+import { supabase, formatPrice } from './lib/supabase';
+import type { Product } from './lib/supabase';
+
+const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
+
+type Order = {
+  id: string; order_number: number; product_id: string; quantity: number;
+  unit_price_dzd: number; customer_name: string; customer_phone: string;
+  wilaya: string; delivery_address: string; customer_note: string | null;
+  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+  created_at: string;
+  products?: { name_ar: string; slug: string } | null;
+};
+
+const emptyProduct = {
+  name_ar: '', name_fr: '', description_ar: '', description_fr: '',
+  price_dzd: '', compare_at_price_dzd: '', stock_quantity: '1',
+  is_published: true, image_urls: [] as string[],
+};
+
+function makeSlug(value: string) {
+  const base = value.trim().toLowerCase().normalize('NFKC')
+    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 70);
+  return (base || 'product') + '-' + Date.now().toString(36);
+}
+
+function Login({ onLogin }: { onLogin: (email: string, password: string) => Promise<string | null> }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    const result = await onLogin(email.trim(), password);
+    if (result) setError(result);
+    setBusy(false);
+  }
+  return <main className="admin-login"><form className="admin-login-card" onSubmit={submit}>
+    <span className="eyebrow">SHOP ELBARAKA · ADMIN</span><h1>دخول الإدارة</h1>
+    <p>هذه المساحة مخصصة لمالك متجر البركة فقط.</p>
+    <label>البريد الإلكتروني<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label>
+    <label>كلمة المرور<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+    {error && <p className="error-message">{error}</p>}
+    <button className="primary-button full" disabled={busy}>{busy ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
+    <a href={storeUrl} className="back-link">العودة إلى المتجر</a>
+  </form></main>;
+}
+
+export default function Admin() {
+  const [checking, setChecking] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
+  const [email, setEmail] = useState('');
+  const [tab, setTab] = useState<'products'|'orders'>('products');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState(emptyProduct);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [filter, setFilter] = useState('all');
+
+  async function verifyAdmin() {
+    if (!supabase) return false;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setAuthorized(false); setEmail(''); return false; }
+    const { data, error } = await supabase.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
+    if (error || !data) {
+      await supabase.auth.signOut();
+      setAuthorized(false); setEmail('');
+      setNotice('هذا الحساب غير مصرح له بإدارة المتجر.');
+      return false;
+    }
+    setEmail(user.email ?? '');
+    setAuthorized(true);
+    return true;
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function init() { await verifyAdmin(); if (active) setChecking(false); }
+    void init();
+    const { data: listener } = supabase!.auth.onAuthStateChange(() => {
+      window.setTimeout(() => { if (active) void verifyAdmin().finally(() => active && setChecking(false)); }, 0);
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  async function login(userEmail: string, password: string) {
+    const { error } = await supabase!.auth.signInWithPassword({ email: userEmail, password });
+    if (error) return 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.';
+    const ok = await verifyAdmin();
+    return ok ? null : 'الحساب غير مضاف إلى قائمة مديري المتجر.';
+  }
+
+  async function loadProducts() {
+    const { data, error } = await supabase!.from('products').select('*').order('created_at', { ascending: false });
+    if (error) setNotice('تعذر تحميل المنتجات.');
+    else setProducts((data ?? []) as Product[]);
+  }
+  async function loadOrders() {
+    const { data, error } = await supabase!.from('orders')
+      .select('*, products(name_ar, slug)').order('created_at', { ascending: false });
+    if (error) setNotice('تعذر تحميل الطلبات.');
+    else setOrders((data ?? []) as Order[]);
+  }
+  useEffect(() => {
+    if (authorized) { void loadProducts(); void loadOrders(); }
+  }, [authorized]);
+
+  function startEdit(product: Product) {
+    setEditing(product.id);
+    setDraft({
+      name_ar: product.name_ar, name_fr: product.name_fr ?? '',
+      description_ar: product.description_ar ?? '', description_fr: product.description_fr ?? '',
+      price_dzd: String(product.price_dzd), compare_at_price_dzd: product.compare_at_price_dzd == null ? '' : String(product.compare_at_price_dzd),
+      stock_quantity: String(product.stock_quantity), is_published: product.is_published,
+      image_urls: product.image_urls ?? [],
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function resetDraft() { setEditing(null); setDraft(emptyProduct); }
+
+  async function uploadImages(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
+    setBusy(true); setNotice('');
+    const urls = [...draft.image_urls];
+    for (const file of files) {
+      if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+        setNotice('يسمح بصور لا يتجاوز حجم الواحدة 5 ميغابايت.'); continue;
+      }
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const path = `products/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase!.storage.from('store-images').upload(path, file, { contentType: file.type, upsert: false });
+      if (error) { setNotice('فشل رفع صورة. تحقق من صلاحيات التخزين.'); continue; }
+      urls.push(supabase!.storage.from('store-images').getPublicUrl(path).data.publicUrl);
+    }
+    setDraft(d => ({ ...d, image_urls: urls }));
+    setBusy(false); e.target.value = '';
+  }
+
+  async function saveProduct(e: FormEvent) {
+    e.preventDefault();
+    const price = Number(draft.price_dzd);
+    const stock = Number(draft.stock_quantity);
+    const compare = draft.compare_at_price_dzd.trim() ? Number(draft.compare_at_price_dzd) : null;
+    if (!draft.name_ar.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0 ||
+      (compare !== null && (!Number.isFinite(compare) || compare < price))) {
+      setNotice('راجع الاسم والسعر والمخزون وسعر التخفيض.'); return;
+    }
+    setBusy(true); setNotice('');
+    const payload = {
+      name_ar: draft.name_ar.trim(), name_fr: draft.name_fr.trim() || null,
+      description_ar: draft.description_ar.trim() || null, description_fr: draft.description_fr.trim() || null,
+      price_dzd: price, compare_at_price_dzd: compare, stock_quantity: stock,
+      is_published: draft.is_published, image_urls: draft.image_urls,
+    };
+    const result = editing
+      ? await supabase!.from('products').update(payload).eq('id', editing)
+      : await supabase!.from('products').insert({ ...payload, slug: makeSlug(draft.name_ar) });
+    if (result.error) setNotice('لم يتم حفظ المنتج. تحقق من البيانات وحاول مجدداً.');
+    else { setNotice(editing ? 'تم تحديث المنتج.' : 'تمت إضافة المنتج بنجاح.'); resetDraft(); await loadProducts(); }
+    setBusy(false);
+  }
+
+  async function deleteProduct(product: Product) {
+    if (!window.confirm(`هل تريد حذف المنتج «${product.name_ar}»؟`)) return;
+    const { error } = await supabase!.from('products').delete().eq('id', product.id);
+    setNotice(error ? 'لا يمكن حذف المنتج؛ قد يكون مرتبطاً بطلبات سابقة.' : 'تم حذف المنتج.');
+    if (!error) await loadProducts();
+  }
+  async function updateStatus(orderId: string, status: Order['status']) {
+    const { error } = await supabase!.from('orders').update({ status }).eq('id', orderId);
+    setNotice(error ? 'تعذر تحديث حالة الطلب.' : 'تم تحديث حالة الطلب.');
+    if (!error) await loadOrders();
+  }
+  async function logout() { await supabase!.auth.signOut(); setAuthorized(false); }
+
+  if (checking) return <main className="state">جارٍ التحقق من صلاحيات المدير...</main>;
+  if (!authorized) return <Login onLogin={login}/>;
+
+  const visibleOrders = orders.filter(o => filter === 'all' || o.status === filter);
+  const statusNames: Record<Order['status'], string> = {
+    pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
+    delivered: 'تم التسليم', cancelled: 'ملغى',
+  };
+  return <main className="admin-shell" dir="rtl">
+    <header className="admin-top"><a href={storeUrl} className="brand"><span className="brand-mark">ب</span><span>إدارة متجر البركة<small>{email}</small></span></a><button className="secondary-button" onClick={logout}>تسجيل الخروج</button></header>
+    <div className="admin-wrap"><div className="admin-title"><div><span className="eyebrow">لوحة التحكم</span><h1>مرحباً بك في إدارة المتجر</h1><p>تحكم في منتجاتك وطلبات الزبائن من مكان واحد.</p></div><a className="secondary-button" href={storeUrl}>عرض المتجر</a></div>
+      <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div></div>
+      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button></nav>
+      {notice && <p className="admin-notice">{notice}</p>}
+      {tab==='products' ? <section className="admin-panel">
+        <h2>{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2>
+        <form className="admin-product-form" onSubmit={saveProduct}>
+          <label>اسم المنتج بالعربية<input required maxLength={180} value={draft.name_ar} onChange={e=>setDraft({...draft,name_ar:e.target.value})}/></label>
+          <label>اسم المنتج بالفرنسية (اختياري)<input value={draft.name_fr} onChange={e=>setDraft({...draft,name_fr:e.target.value})}/></label>
+          <label>السعر بالدينار الجزائري<input required type="number" min="0" step="1" value={draft.price_dzd} onChange={e=>setDraft({...draft,price_dzd:e.target.value})}/></label>
+          <label>السعر قبل التخفيض (اختياري)<input type="number" min="0" step="1" value={draft.compare_at_price_dzd} onChange={e=>setDraft({...draft,compare_at_price_dzd:e.target.value})}/></label>
+          <label>الكمية المتوفرة<input required type="number" min="0" step="1" value={draft.stock_quantity} onChange={e=>setDraft({...draft,stock_quantity:e.target.value})}/></label>
+          <label className="wide">الوصف بالعربية<textarea rows={3} value={draft.description_ar} onChange={e=>setDraft({...draft,description_ar:e.target.value})}/></label>
+          <label className="wide">الوصف بالفرنسية (اختياري)<textarea rows={2} value={draft.description_fr} onChange={e=>setDraft({...draft,description_fr:e.target.value})}/></label>
+          <label className="wide">صور المنتج<input type="file" accept="image/*" multiple onChange={uploadImages}/><small>الحد الأقصى 5 ميغابايت للصورة الواحدة.</small></label>
+          {draft.image_urls.length>0 && <div className="admin-image-list wide">{draft.image_urls.map((url,i)=><div key={url}><img src={url} alt="صورة المنتج"/><button type="button" onClick={()=>setDraft(d=>({...d,image_urls:d.image_urls.filter((_,n)=>n!==i)}))}>إزالة</button></div>)}</div>}
+          <label className="check-label wide"><input type="checkbox" checked={draft.is_published} onChange={e=>setDraft({...draft,is_published:e.target.checked})}/> نشر المنتج في واجهة المتجر</label>
+          <div className="form-actions wide"><button className="primary-button" disabled={busy}>{busy?'جارٍ الحفظ...':editing?'حفظ التعديلات':'إضافة المنتج'}</button>{editing && <button type="button" className="secondary-button" onClick={resetDraft}>إلغاء التعديل</button>}</div>
+        </form>
+        <h2 className="subheading">قائمة المنتجات</h2>
+        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المنتج</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>
+          {products.map(p=><tr key={p.id}><td><strong>{p.name_ar}</strong><small className="slug">{p.slug}</small></td><td>{formatPrice(p.price_dzd)}</td><td>{p.stock_quantity}</td><td>{p.is_published?'منشور':'مسودة'}</td><td className="actions"><button onClick={()=>startEdit(p)}>تعديل</button><button onClick={()=>void navigator.clipboard?.writeText(`${storeUrl}#/product/${p.slug}`)}>نسخ الرابط</button><button className="danger-text" onClick={()=>void deleteProduct(p)}>حذف</button></td></tr>)}
+          {!products.length && <tr><td colSpan={5}>لا توجد منتجات بعد.</td></tr>}
+        </tbody></table></div>
+      </section> : <section className="admin-panel"><div className="orders-heading"><h2>طلبات الزبائن</h2><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select></div>
+        <div className="order-cards">{visibleOrders.map(o=><article className="order-card" key={o.id}><div className="order-card-head"><strong>طلب رقم #{o.order_number}</strong><span>{new Date(o.created_at).toLocaleString('ar-DZ')}</span></div><h3>{o.products?.name_ar ?? 'منتج محذوف'}</h3><div className="order-data"><span>الزبون: <b>{o.customer_name}</b></span><span>الهاتف: <a href={`tel:${o.customer_phone}`}>{o.customer_phone}</a></span><span>الولاية: {o.wilaya}</span><span>العنوان: {o.delivery_address}</span><span>الكمية: {o.quantity}</span><span>المجموع: <b>{formatPrice(o.unit_price_dzd*o.quantity)}</b></span>{o.customer_note && <span className="wide">ملاحظة: {o.customer_note}</span>}</div>
+          <div className="order-card-foot"><strong>{statusNames[o.status]}</strong><select aria-label="تغيير حالة الطلب" value={o.status} onChange={e=>void updateStatus(o.id,e.target.value as Order['status'])}><option value="pending">قيد الانتظار</option><option value="confirmed">تأكيد الطلب</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">إلغاء الطلب</option></select></div>
+        </article>)}{!visibleOrders.length && <p className="state">لا توجد طلبات في هذه الحالة.</p>}</div>
+      </section>}
+    </div>
+  </main>;
+}
