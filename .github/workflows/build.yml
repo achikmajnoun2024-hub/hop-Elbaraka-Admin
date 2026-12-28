@@ -30,6 +30,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Run order-risk unit tests
+        run: npm test
       - name: Build admin dashboard
         run: npm run build
       - name: Configure GitHub Pages
