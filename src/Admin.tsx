@@ -284,7 +284,7 @@ export default function Admin() {
   }
   async function saveKnowledge(e:FormEvent) {
     e.preventDefault();
-    const patterns = [...new Set(knowledgeDraft.question_patterns.split(/[\\n,،]+/).map(x=>x.trim()).filter(Boolean))].slice(0,30);
+    const patterns = [...new Set(knowledgeDraft.question_patterns.split(/\r?\n|[,،]/).map(x=>x.trim()).filter(Boolean))].slice(0,30);
     if (knowledgeDraft.title.trim().length<2 || knowledgeDraft.category.trim().length<2 || knowledgeDraft.answer.trim().length<5) {
       setNotice('أكمل عنوان المعرفة والتصنيف والإجابة قبل الحفظ.'); return;
     }
