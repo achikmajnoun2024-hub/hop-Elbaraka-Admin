@@ -45,7 +45,7 @@ export function suggestKnowledgeDraft(question, knowledge, products) {
     })
     .filter(x=>x.supported)
     .sort((a,b)=>b.confidence-a.confidence);
-  if(candidates.length===1 || (candidates.length>1 && candidates[0].confidence-candidates[1].confidence>=0.2)) {
+  if(candidates.length===1 || (candidates.length>1 && candidates[0].confidence-candidates[1].confidence>=0.3)) {
     const p=candidates[0].product;
     const description=p.description_ar?.trim();
     return {kind:'product',title:'معلومات حول '+p.name_ar,category:'المنتجات',question_patterns:question,
