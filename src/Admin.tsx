@@ -3,6 +3,7 @@ import type { FormEvent, ChangeEvent } from 'react';
 import { supabase, formatPrice } from './lib/supabase';
 import { groupSimilarQuestions } from './knowledgeGrouping.js';
 import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
+import { buildStoreAnalytics } from './storeAnalytics.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -75,7 +76,7 @@ export default function Admin() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState('');
-  const [tab, setTab] = useState<'products'|'orders'|'messages'|'knowledge'>('products');
+  const [tab, setTab] = useState<'products'|'orders'|'messages'|'knowledge'|'analytics'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [customerMessages, setCustomerMessages] = useState<CustomerMessage[]>([]);
@@ -637,6 +638,7 @@ export default function Admin() {
   const productTerm = normalizeSearch(productSearch);
   const visibleProducts = products.filter(p => (productKindFilter === 'all' || (p.product_type ?? 'own') === productKindFilter) && (!productTerm || [p.name_ar,p.name_fr ?? '',p.slug]
     .some(value => normalizeSearch(value).includes(productTerm))));
+  const storeAnalytics = buildStoreAnalytics({orders,products,messages:customerMessages,affiliateClickCounts});
   const messageStatusNames:Record<CustomerMessage['status'],string>={new:'جديدة',in_progress:'قيد المعالجة',resolved:'تم الحل'};
   const statusNames: Record<Order['status'], string> = {
     pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
@@ -646,7 +648,7 @@ export default function Admin() {
     <header className="admin-top"><a href={storeUrl} className="brand"><span className="brand-mark">ب</span><span>إدارة متجر البركة<small>{email}</small></span></a><button className="secondary-button" onClick={logout}>تسجيل الخروج</button></header>
     <div className="admin-wrap"><div className="admin-title"><div><span className="eyebrow">لوحة التحكم</span><h1>مرحباً بك في إدارة المتجر</h1><p>تحكم في منتجاتك وطلبات الزبائن من مكان واحد.</p></div><a className="secondary-button" href={storeUrl}>عرض المتجر</a></div>
       <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
-      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button><button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages()}}>رسائل الزبائن {customerMessages.filter(m=>m.status==='new').length>0&&<span className="tab-count">{customerMessages.filter(m=>m.status==='new').length}</span>}</button><button className={tab==='knowledge'?'active':''} onClick={()=>{setTab('knowledge');void loadAssistantKnowledge()}}>معرفة المساعد</button></nav>
+      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button><button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages()}}>رسائل الزبائن {customerMessages.filter(m=>m.status==='new').length>0&&<span className="tab-count">{customerMessages.filter(m=>m.status==='new').length}</span>}</button><button className={tab==='knowledge'?'active':''} onClick={()=>{setTab('knowledge');void loadAssistantKnowledge()}}>معرفة المساعد</button><button className={tab==='analytics'?'active':''} onClick={()=>setTab('analytics')}>التحليلات الذكية</button></nav>
       {notice && <p className="admin-notice">{notice}</p>}
       {tab==='products' ? <section className="admin-panel">
         <div className="admin-list-heading"><div><h2 className="subheading">إدارة المنتجات</h2><p className="panel-subtitle">أضف المنتجات وعدّل بياناتها وروابط صفحاتها.</p></div><button type="button" className="primary-button" onClick={()=>{resetDraft();setProductWizardOpen(true);setProductStep(0);}}>＋ إضافة منتج جديد</button></div>
@@ -689,6 +691,26 @@ export default function Admin() {
           <div className="customer-message-meta"><span>الهاتف: {m.customer_phone ? <a href={`tel:${m.customer_phone}`}>{m.customer_phone}</a> : 'لم يترك رقم هاتف'}</span><span>المصدر: مساعد المتجر</span></div>
           <div className="order-card-foot"><strong>{messageStatusNames[m.status]}</strong><select aria-label="تغيير حالة الرسالة" value={m.status} onChange={e=>void updateCustomerMessage(m.id,e.target.value as CustomerMessage['status'])}><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
         </article>)}{!visibleMessages.length&&<p className="state">لا توجد رسائل في هذا التصنيف.</p>}</div>
+      </section> : tab==='analytics' ? <section className="admin-panel analytics-center">
+        <div className="knowledge-intro"><div><span className="eyebrow">BARAKA INTELLIGENCE</span><h2>التحليلات الذكية</h2><p>قراءة تشغيلية لآخر 30 يوماً من الطلبات والرسائل والمخزون. الأرقام مبنية على بيانات المتجر المحمّلة ولا تتضمن تخمينات.</p></div><button type="button" className="secondary-button" onClick={()=>{void loadProducts();void loadOrders();void loadCustomerMessages();}}>تحديث البيانات</button></div>
+        <div className="analytics-grid">
+          <article><span>الطلبات خلال 30 يوماً</span><strong>{storeAnalytics.orderCount}</strong></article>
+          <article><span>طلبات تم تسليمها</span><strong>{storeAnalytics.deliveredCount}</strong></article>
+          <article><span>قيمة الطلبات المسلّمة</span><strong>{formatPrice(storeAnalytics.deliveredRevenue)}</strong><small>لا تشمل الطلبات المعلّقة أو الملغاة</small></article>
+          <article><span>طلبات تنتظر المتابعة</span><strong>{storeAnalytics.pendingCount}</strong></article>
+          <article><span>رسائل الزبائن</span><strong>{storeAnalytics.messageCount}</strong></article>
+          <article><span>أسئلة لم يفهمها المساعد</span><strong>{storeAnalytics.handoffCount}</strong></article>
+          <article><span>نسبة إلغاء الطلبات</span><strong>{Math.round(storeAnalytics.cancellationRate*100)}%</strong><small>{storeAnalytics.cancelledCount} طلب ملغى</small></article>
+        </div>
+        <section className="analytics-section"><h3>اقتراحات تشغيلية</h3><p className="panel-subtitle">ملاحظات آلية قابلة للتحقق؛ لا تغيّر أي بيانات.</p><div className="analytics-insights">{storeAnalytics.insights.map(item=><article key={item.key}><strong>{item.title}</strong><p>{item.detail}</p></article>)}{!storeAnalytics.insights.length&&<p className="state">لا توجد تنبيهات كافية حالياً. استمر في جمع البيانات.</p>}</div></section>
+        <div className="analytics-columns">
+          <section className="analytics-section"><h3>المنتجات الأكثر تسليماً</h3>{storeAnalytics.topProducts.length?<div className="analytics-list">{storeAnalytics.topProducts.map(item=><div key={item.product_id}><span>{item.name}</span><strong>{item.quantity} قطعة · {formatPrice(item.revenue)}</strong></div>)}</div>:<p className="state">لا توجد طلبات مسلّمة خلال هذه الفترة.</p>}</section>
+          <section className="analytics-section"><h3>أكثر نوايا الرسائل</h3>{storeAnalytics.topIntents.length?<div className="analytics-list">{storeAnalytics.topIntents.map(item=><div key={item.intent}><span>{item.intent==='assistant_handoff'?'سؤال لم يفهمه المساعد':item.intent}</span><strong>{item.count}</strong></div>)}</div>:<p className="state">لا توجد رسائل خلال هذه الفترة.</p>}</section>
+        </div>
+        <div className="analytics-columns">
+          <section className="analytics-section"><h3>مخزون يحتاج انتباهاً</h3>{storeAnalytics.lowStockProducts.length?<div className="analytics-list">{storeAnalytics.lowStockProducts.map(item=><div key={item.id}><span>{item.name}</span><strong>{item.stock} متبقية</strong></div>)}</div>:<p className="state">لا توجد منتجات منشورة بمخزون منخفض.</p>}</section>
+          <section className="analytics-section"><h3>اهتمام بمنتجات Affiliate</h3>{storeAnalytics.topAffiliateClicks.length?<div className="analytics-list">{storeAnalytics.topAffiliateClicks.map(item=><div key={item.product_id}><span>{item.name}</span><strong>{item.clicks} نقرة</strong></div>)}</div>:<p className="state">لا توجد نقرات Affiliate مسجلة.</p>}<small className="analytics-footnote">النقرات لا تعني مبيعات مؤكدة ولا تكشف عمولات فعلية.</small></section>
+        </div>
       </section> : <section className="admin-panel knowledge-center">
         <div className="knowledge-intro"><div><span className="eyebrow">BARAKA INTELLIGENCE</span><h2>مركز معرفة المساعد</h2><p>راجع الأسئلة التي لم يفهمها المساعد، اجمع المتكرر منها، ثم أنشئ إجابات معتمدة. لا تُنشر أي إجابة تلقائياً.</p></div><div className="knowledge-summary"><strong>{learningMessages.length}</strong><span>سؤال غير مفهوم</span><strong>{learningGroups.length}</strong><span>مجموعة أسئلة</span><strong>{assistantKnowledge.filter(k=>k.is_active).length}</strong><span>معرفة منشورة</span></div></div>
         <section className="knowledge-section">
