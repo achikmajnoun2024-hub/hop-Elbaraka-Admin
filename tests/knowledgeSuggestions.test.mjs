@@ -32,3 +32,14 @@ test('does not choose between similarly matching products',()=>{
  const result=suggestKnowledgeDraft('كابل شحن سريع',[],[product,second]);
  assert.equal(result.kind,'manual');
 });
+
+test('does not suggest a product price when its price is missing or invalid',()=>{
+ for (const price of [null,0,-100,'']) {
+  const candidate={...product,price_dzd:price};
+  assert.equal(suggestKnowledgeDraft('عندكم كابل شحن سريع؟',[],[candidate]).kind,'manual');
+ }
+});
+test('ignores active knowledge entries with empty answers',()=>{
+ const result=suggestKnowledgeDraft('وقتاش توصل السلعة؟',[{title:'مدة التوصيل',category:'delivery',question_patterns:['شحال تاخذ مدة التوصيل'],answer:' ',is_active:true}],[]);
+ assert.equal(result.kind,'manual');
+});
