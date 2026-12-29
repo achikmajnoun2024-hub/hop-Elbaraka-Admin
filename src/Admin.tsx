@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import { supabase, formatPrice } from './lib/supabase';
+import { groupSimilarQuestions } from './knowledgeGrouping.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -600,13 +601,11 @@ export default function Admin() {
   const selectedOrder = orders.find(order=>order.id===selectedOrderId)??null;
   const messageTerm = normalizeSearch(messageSearch);
   const learningMessages = customerMessages.filter(m=>m.intent==='assistant_handoff');
-  const learningGroups = Object.values(learningMessages.reduce((groups,m)=>{
-    const question = m.message.replace(/^سؤال لم يفهمه المساعد \\(مراجعة المعرفة\\):\\s*/,'').trim();
-    const key = normalizeSearch(question);
-    if(!groups[key]) groups[key]={question,items:[] as CustomerMessage[]};
-    groups[key].items.push(m);
-    return groups;
-  },{} as Record<string,{question:string;items:CustomerMessage[]}>)).sort((x,y)=>y.items.length-x.items.length || new Date(y.items[0].created_at).getTime()-new Date(x.items[0].created_at).getTime());
+  const learningGroups = groupSimilarQuestions(learningMessages.map(m=>({
+    question:m.message.replace(/^سؤال لم يفهمه المساعد \\(مراجعة المعرفة\\):\\s*/,'').trim(),
+    item:m
+  }))).map(group=>({question:group.question,items:group.items}))
+    .sort((x,y)=>y.items.length-x.items.length || new Date(y.items[0].created_at).getTime()-new Date(x.items[0].created_at).getTime());
   const knowledgeTerm = normalizeSearch(knowledgeSearch);
   const visibleKnowledge = assistantKnowledge.filter(k=>!knowledgeTerm || [k.title,k.category,k.answer,...k.question_patterns].some(v=>normalizeSearch(v).includes(knowledgeTerm)));
   const visibleMessages = customerMessages.filter(m => {
