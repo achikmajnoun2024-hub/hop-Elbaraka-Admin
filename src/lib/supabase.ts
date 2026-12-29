@@ -20,6 +20,9 @@ export type Product = {
   image_urls: string[];
   stock_quantity: number;
   is_published: boolean;
+  category_id?: string | null;
+  out_of_stock_since?: string | null;
+  auto_hidden_for_stock?: boolean;
   product_type: 'own' | 'affiliate';
   affiliate_url: string | null;
   affiliate_network: string | null;
