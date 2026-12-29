@@ -289,7 +289,7 @@ export default function Admin() {
     const question=knowledgeDraft.question_patterns.split(/\\r?\\n|[,،]/).map(value=>value.trim()).find(Boolean)??'';
     if(!question) { setNotice('أدخل سؤالاً أو عبارة بحث أولاً حتى أقترح إجابة.'); return; }
     const suggestion=suggestKnowledgeDraft(question,assistantKnowledge,products);
-    if(suggestion.kind==='none' || suggestion.kind==='manual') {
+    if(suggestion.kind==='manual') {
       setNotice(suggestion.reason??'لا توجد إجابة موثوقة؛ اكتب الإجابة بعد التحقق من سياسة المتجر.');
       return;
     }
