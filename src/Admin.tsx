@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import { supabase, formatPrice } from './lib/supabase';
 import { groupSimilarQuestions } from './knowledgeGrouping.js';
+import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -273,8 +274,14 @@ export default function Admin() {
     }
   }
   function startKnowledgeFromQuestion(question:string) {
+    const suggestion=suggestKnowledgeDraft(question,assistantKnowledge,products);
     setEditingKnowledgeId(null);
-    setKnowledgeDraft({ title:question.slice(0,180), category:'general', question_patterns:question, answer:'', is_active:false });
+    setKnowledgeDraft({ title:suggestion.title, category:suggestion.category, question_patterns:suggestion.question_patterns, answer:suggestion.answer, is_active:false });
+    setNotice(suggestion.kind==='knowledge'
+      ? 'اقتراح مسودة مبني على إجابة معتمدة سابقة: '+(suggestion.source??'')+'. راجع دقة الإجابة قبل الحفظ.'
+      : suggestion.kind==='product'
+        ? 'اقتراح مسودة مبني على بيانات منتج منشور ومتوفر: '+(suggestion.source??'')+'. تحقق من المعلومات قبل الحفظ.'
+        : suggestion.reason??'اكتب الإجابة يدوياً بعد التحقق.');
     setTab('knowledge');
     window.scrollTo({top:0,behavior:'smooth'});
   }
