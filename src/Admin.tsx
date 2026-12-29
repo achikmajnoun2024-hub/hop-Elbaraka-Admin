@@ -4,6 +4,7 @@ import { supabase, formatPrice } from './lib/supabase';
 import { groupSimilarQuestions } from './knowledgeGrouping.js';
 import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
 import { buildStoreAnalytics } from './storeAnalytics.js';
+import { classifyProductCategory } from './categoryRules.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -23,7 +24,7 @@ type Order = {
 };
 
 const emptyProduct = {
-  name_ar: '', name_fr: '', description_ar: '', description_fr: '',
+  name_ar: '', name_fr: '', description_ar: '', description_fr: '', category_id: '',
   price_dzd: '', compare_at_price_dzd: '', stock_quantity: '1',
   product_type: 'own' as 'own'|'affiliate', affiliate_url: '', affiliate_network: '', affiliate_commission_percent: '',
   is_published: true, image_urls: [] as string[],
@@ -78,6 +79,10 @@ export default function Admin() {
   const [email, setEmail] = useState('');
   const [tab, setTab] = useState<'products'|'orders'|'messages'|'knowledge'|'analytics'>('products');
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories,setCategories]=useState<{id:string;name_ar:string;slug:string;sort_order:number;is_active:boolean}[]>([]);
+  const [categoryName,setCategoryName]=useState('');
+  const [stockGraceHours,setStockGraceHours]=useState(24);
+  const [savingStockSettings,setSavingStockSettings]=useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [customerMessages, setCustomerMessages] = useState<CustomerMessage[]>([]);
   const [assistantKnowledge, setAssistantKnowledge] = useState<AssistantKnowledge[]>([]);
@@ -229,7 +234,13 @@ export default function Admin() {
         if ((data ?? []).length < 500) break;
       }
       setProducts(productRows);
-      const clickRows: { product_id: string }[] = [];
+      const [{data:categoryRows},{data:setting}] = await Promise.all([
+        supabase!.from('categories').select('id,name_ar,slug,sort_order,is_active').order('sort_order'),
+        supabase!.from('store_settings').select('out_of_stock_grace_hours').eq('id',true).maybeSingle()
+      ]);
+      setCategories((categoryRows??[]) as typeof categories);
+      if(setting) setStockGraceHours(Number(setting.out_of_stock_grace_hours)||24);
+      const clickRows: { product_id: string }[] = []
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase!.from('affiliate_clicks').select('product_id')
           .range(offset, offset + 499);
@@ -392,7 +403,7 @@ export default function Admin() {
       name_ar: product.name_ar, name_fr: product.name_fr ?? '',
       description_ar: product.description_ar ?? '', description_fr: product.description_fr ?? '',
       price_dzd: String(product.price_dzd), compare_at_price_dzd: product.compare_at_price_dzd == null ? '' : String(product.compare_at_price_dzd),
-      stock_quantity: String(product.stock_quantity), is_published: product.is_published,
+      stock_quantity: String(product.stock_quantity), is_published: product.is_published, category_id: product.category_id??'',
       product_type: product.product_type ?? 'own', affiliate_url: product.affiliate_url ?? '',
       affiliate_network: product.affiliate_network ?? '',
       affiliate_commission_percent: product.affiliate_commission_percent == null ? '' : String(product.affiliate_commission_percent),
@@ -468,6 +479,7 @@ export default function Admin() {
       name_ar: draft.name_ar.trim(), name_fr: draft.name_fr.trim() || null,
       description_ar: draft.description_ar.trim() || null, description_fr: draft.description_fr.trim() || null,
       price_dzd: price, compare_at_price_dzd: compare, stock_quantity: stock,
+      category_id: draft.category_id || classifyProductCategory(draft.name_ar+' '+draft.description_ar,categories),
       is_published: draft.is_published, image_urls: draft.image_urls,
       product_type: draft.product_type,
       affiliate_url: draft.product_type === 'affiliate' ? draft.affiliate_url.trim() : null,
@@ -486,6 +498,15 @@ export default function Admin() {
       setBusy(false);
     }
   }
+
+  async function addCategory(){
+    const name=categoryName.trim(); if(name.length<2){setNotice('اسم الصنف قصير جداً.');return;}
+    const slug=name.toLowerCase().normalize('NFKC').replace(/[^\\p{L}\\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,50)+'-'+Date.now().toString(36);
+    const {error}=await supabase!.from('categories').insert({name_ar:name,slug,sort_order:categories.length*10,is_active:true});
+    setNotice(error?'تعذرت إضافة الصنف.':'تمت إضافة الصنف.'); if(!error){setCategoryName('');await loadProducts();}
+  }
+  async function toggleCategory(category:{id:string;is_active:boolean}){const {error}=await supabase!.from('categories').update({is_active:!category.is_active,updated_at:new Date().toISOString()}).eq('id',category.id);setNotice(error?'تعذر تحديث الصنف.':'تم تحديث الصنف.');if(!error)await loadProducts();}
+  async function saveStockGrace(){if(!Number.isInteger(stockGraceHours)||stockGraceHours<1||stockGraceHours>720){setNotice('اختر مدة بين ساعة و720 ساعة.');return;}setSavingStockSettings(true);const {error}=await supabase!.from('store_settings').upsert({id:true,out_of_stock_grace_hours:stockGraceHours,updated_at:new Date().toISOString()});setNotice(error?'تعذر حفظ مدة السماح.':'تم حفظ مدة السماح.');setSavingStockSettings(false);}
 
   async function deleteProduct(product: Product) {
     if (busy) return;
@@ -660,7 +681,7 @@ export default function Admin() {
               <button type="button" className={productTypeChosen&&draft.product_type==='own'?'chosen':''} onClick={()=>{setDraft({...draft,product_type:'own'});setProductTypeChosen(true);}}><span className="kind-icon">◆</span><strong>منتج خاص بي</strong><small>أملكه وأبيعه مباشرة من متجر البركة، مع مخزون وطلبات وتوصيل.</small><b>بيع مباشر ←</b></button>
               <button type="button" className={productTypeChosen&&draft.product_type==='affiliate'?'chosen':''} onClick={()=>{setDraft({...draft,product_type:'affiliate'});setProductTypeChosen(true);}}><span className="kind-icon">↗</span><strong>منتج Affiliate</strong><small>أعرضه في متجري، وعند الشراء ينتقل الزبون إلى رابط الإحالة الخارجي.</small><b>تسويق بالعمولة ←</b></button>
             </div>}
-            {productStep===1&&<><label>اسم المنتج بالعربية<input required maxLength={180} value={draft.name_ar} onChange={e=>setDraft({...draft,name_ar:e.target.value})} placeholder="مثال: سماعات بلوتوث"/></label><label>اسم المنتج بالفرنسية (اختياري)<input value={draft.name_fr} onChange={e=>setDraft({...draft,name_fr:e.target.value})} placeholder="Nom du produit"/></label><div className="wizard-hint wide">اختر اسماً واضحاً يسهل على الزبائن العثور على المنتج.</div></>}
+            {productStep===1&&<><label>اسم المنتج بالعربية<input required maxLength={180} value={draft.name_ar} onChange={e=>setDraft({...draft,name_ar:e.target.value})} placeholder="مثال: سماعات بلوتوث"/></label><label>اسم المنتج بالفرنسية (اختياري)<input value={draft.name_fr} onChange={e=>setDraft({...draft,name_fr:e.target.value})} placeholder="Nom du produit"/></label><label>صنف المنتج<select value={draft.category_id} onChange={e=>setDraft({...draft,category_id:e.target.value})}><option value="">تصنيف تلقائي</option>{categories.filter(c=>c.is_active).map(c=><option key={c.id} value={c.id}>{c.name_ar}</option>)}</select><small>إذا تركته تلقائياً سيختار النظام الصنف حسب الاسم والوصف.</small></label><div className="wizard-hint wide">اختر اسماً واضحاً يسهل على الزبائن العثور على المنتج.</div></>}
             {productStep===2&&<><label className="wide">وصف المنتج بالعربية<textarea rows={5} maxLength={5000} value={draft.description_ar} onChange={e=>setDraft({...draft,description_ar:e.target.value})} placeholder="اكتب أهم المميزات والمواصفات..."/></label><label className="wide">الوصف بالفرنسية (اختياري)<textarea rows={3} maxLength={5000} value={draft.description_fr} onChange={e=>setDraft({...draft,description_fr:e.target.value})}/></label></>}
             {productStep===3&&(draft.product_type==='own'?<><label>السعر النهائي بالدينار الجزائري<input required type="number" min="0" step="1" value={draft.price_dzd} onChange={e=>setDraft({...draft,price_dzd:e.target.value})}/><small>السعر الذي يدفعه الزبون، شامل التوصيل.</small></label><label>السعر السابق قبل التخفيض<input type="number" min="0" step="1" value={draft.compare_at_price_dzd} onChange={e=>setDraft({...draft,compare_at_price_dzd:e.target.value})}/></label><label>الكمية المتوفرة<input required type="number" min="0" step="1" value={draft.stock_quantity} onChange={e=>setDraft({...draft,stock_quantity:e.target.value})}/></label></>:<><label className="wide">رابط Affiliate الكامل<input required type="url" dir="ltr" inputMode="url" placeholder="https://..." value={draft.affiliate_url} onChange={e=>setDraft({...draft,affiliate_url:e.target.value})}/><small>ضع رابطك الخاص الذي يحتوي على معرّف الإحالة من المنصة.</small></label><label>المنصة أو الشريك<input value={draft.affiliate_network} onChange={e=>setDraft({...draft,affiliate_network:e.target.value})} placeholder="AliExpress / Amazon ..."/></label><label>نسبة العمولة المتوقعة %<input type="number" min="0" max="100" step="0.01" value={draft.affiliate_commission_percent} onChange={e=>setDraft({...draft,affiliate_commission_percent:e.target.value})} placeholder="اختياري"/></label><label>السعر التقريبي للعرض بالدينار<input type="number" min="0" step="1" value={draft.price_dzd} onChange={e=>setDraft({...draft,price_dzd:e.target.value})}/><small>اختياري للعرض فقط؛ الشراء يتم عند الشريك الخارجي.</small></label></>)}
             {productStep===4&&<><div className="wizard-upload wide"><strong>صور المنتج</strong><p>ارفع صوراً واضحة. الصورة الأولى ستكون الصورة الرئيسية.</p><label className="upload-picker">＋ اختيار الصور<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={uploadImages}/></label><small>حتى 5 ميغابايت للصورة الواحدة.</small></div>{draft.image_urls.length?<div className="wizard-image-grid wide">{draft.image_urls.map((url,i)=><div className="wizard-image" key={url}><img src={url} alt={'صورة المنتج '+(i+1)}/><span>{i===0?'الصورة الرئيسية':'صورة '+(i+1)}</span><div><button type="button" disabled={i===0} onClick={()=>setDraft(d=>{const urls=[...d.image_urls];[urls[i-1],urls[i]]=[urls[i],urls[i-1]];return {...d,image_urls:urls};})}>← تقديم</button><button type="button" disabled={i===draft.image_urls.length-1} onClick={()=>setDraft(d=>{const urls=[...d.image_urls];[urls[i+1],urls[i]]=[urls[i],urls[i+1]];return {...d,image_urls:urls};})}>تأخير →</button><button type="button" className="danger-text" onClick={()=>setDraft(d=>({...d,image_urls:d.image_urls.filter((_,n)=>n!==i)}))}>حذف</button></div></div>)}</div>:<div className="wizard-empty wide">لم تضف صوراً بعد. يمكنك المتابعة دون صور وإضافتها لاحقاً.</div>}</>}
@@ -674,10 +695,11 @@ export default function Admin() {
           <div className="admin-product-card-media">{p.image_urls?.[0]?<img src={p.image_urls[0]} alt={p.name_ar} loading="lazy"/>:<span>ب</span>}</div>
           <div className="admin-product-card-main">
             <div className="admin-product-card-title"><div><h3>{p.name_ar}</h3><small>{p.slug}</small></div><span className={'kind-pill '+((p.product_type??'own')==='affiliate'?'affiliate':'own')}>{p.product_type==='affiliate'?'Affiliate':'منتجي'}</span></div>
-            <div className="admin-product-card-meta"><span><small>السعر</small><strong>{p.price_dzd?formatPrice(p.price_dzd):'—'}</strong></span><span><small>{p.product_type==='affiliate'?'نقرات الإحالة':'المخزون'}</small><strong>{p.product_type==='affiliate'?(affiliateClickCounts[p.id]??0):p.stock_quantity}</strong></span><span><small>الحالة</small><strong className={p.is_published?'published-label':'draft-label'}>{p.is_published?'منشور':'مسودة'}</strong></span></div>
+            <div className="admin-product-card-meta"><span><small>السعر</small><strong>{p.price_dzd?formatPrice(p.price_dzd):'—'}</strong></span><span><small>{p.product_type==='affiliate'?'نقرات الإحالة':'المخزون'}</small><strong>{p.product_type==='affiliate'?(affiliateClickCounts[p.id]??0):p.stock_quantity}</strong></span><span><small>الصنف</small><strong>{categories.find(c=>c.id===p.category_id)?.name_ar??'غير مصنف'}</strong></span><span><small>الحالة</small><strong className={p.is_published?'published-label':'draft-label'}>{p.auto_hidden_for_stock?'مخفي آلياً':p.is_published?'منشور':'مخفي يدوياً'}</strong></span></div>
             <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button><button type="button" className="edit-product-button" onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" onClick={()=>void deleteProduct(p)}>حذف</button></div>
           </div>
         </article>)}{!visibleProducts.length&&<p className="state">{products.length?'لا توجد منتجات تطابق البحث.':'لا توجد منتجات بعد.'}</p>}</div>
+        <section className="inventory-settings"><h3>إعدادات المخزون والأصناف</h3><div className="inventory-setting-row"><label>مدة السماح بعد نفاد المخزون (بالساعات)<input type="number" min="1" max="720" value={stockGraceHours} onChange={e=>setStockGraceHours(Number(e.target.value))}/></label><button type="button" className="secondary-button" disabled={savingStockSettings} onClick={()=>void saveStockGrace()}>{savingStockSettings?'جارٍ الحفظ...':'حفظ المدة'}</button></div><p className="panel-subtitle">بعد انتهاء المدة يخفي النظام المنتج تلقائياً. عند إعادة توفير المخزون يعود المنتج للظهور إذا كان منشوراً قبل نفاده.</p><div className="inventory-setting-row"><label>إضافة صنف جديد<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="اسم الصنف"/></label><button type="button" className="secondary-button" onClick={()=>void addCategory()}>إضافة الصنف</button></div><div className="category-admin-list">{categories.map(c=><div key={c.id}><strong>{c.name_ar}</strong><button type="button" className="secondary-button" onClick={()=>void toggleCategory(c)}>{c.is_active?'إيقاف':'تفعيل'}</button></div>)}</div></section>
       </section> : tab==='orders' ? <section className="admin-panel">
         <div className="orders-heading"><div><h2>طلبات الزبائن <span className="admin-result-count">{visibleOrders.length} / {orders.length}</span></h2><input className="admin-search" type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ابحث برقم الطلب أو الاسم أو الهاتف..." aria-label="البحث في الطلبات"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadOrders()}>تحديث</button><select aria-label="فلترة حالة الطلب" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select></div></div>
         <div className="order-product-filter"><label>عرض طلبات المنتج<select value={productOrderFilter} onChange={e=>setProductOrderFilter(e.target.value)}><option value="all">كل المنتجات</option>{products.map(p=><option value={p.id} key={p.id}>{p.name_ar}</option>)}</select></label></div>
