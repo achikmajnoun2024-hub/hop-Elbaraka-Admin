@@ -285,6 +285,19 @@ export default function Admin() {
     setTab('knowledge');
     window.scrollTo({top:0,behavior:'smooth'});
   }
+  function suggestCurrentKnowledgeAnswer() {
+    const question=knowledgeDraft.question_patterns.split(/\\r?\\n|[,،]/).map(value=>value.trim()).find(Boolean)??'';
+    if(!question) { setNotice('أدخل سؤالاً أو عبارة بحث أولاً حتى أقترح إجابة.'); return; }
+    const suggestion=suggestKnowledgeDraft(question,assistantKnowledge,products);
+    if(suggestion.kind==='none' || suggestion.kind==='manual') {
+      setNotice(suggestion.reason??'لا توجد إجابة موثوقة؛ اكتب الإجابة بعد التحقق من سياسة المتجر.');
+      return;
+    }
+    setKnowledgeDraft(current=>({...current,title:current.title.trim()||suggestion.title,category:current.category==='general'?suggestion.category:current.category,answer:suggestion.answer,is_active:false}));
+    setNotice(suggestion.kind==='knowledge'
+      ? 'تم اقتراح مسودة من معرفة منشورة: '+(suggestion.source??'')+'. لم يتم النشر؛ راجعها قبل الحفظ.'
+      : 'تم اقتراح مسودة من بيانات المنتج المنشور والمتوفر: '+(suggestion.source??'')+'. لم يتم النشر؛ راجعها قبل الحفظ.');
+  }
   function editKnowledge(item:AssistantKnowledge) {
     setEditingKnowledgeId(item.id);
     setKnowledgeDraft({ title:item.title, category:item.category, question_patterns:item.question_patterns.join('\n'), answer:item.answer, is_active:item.is_active });
@@ -689,6 +702,7 @@ export default function Admin() {
             <label>التصنيف<input required maxLength={80} value={knowledgeDraft.category} onChange={e=>setKnowledgeDraft({...knowledgeDraft,category:e.target.value})} placeholder="الشحن، الدفع، المنتجات..."/></label>
             <label className="wide">الأسئلة والكلمات البديلة<textarea rows={3} value={knowledgeDraft.question_patterns} onChange={e=>setKnowledgeDraft({...knowledgeDraft,question_patterns:e.target.value})} placeholder="كل سؤال أو عبارة في سطر مستقل"/></label>
             <label className="wide">الإجابة المعتمدة<textarea required rows={5} maxLength={4000} value={knowledgeDraft.answer} onChange={e=>setKnowledgeDraft({...knowledgeDraft,answer:e.target.value})} placeholder="اكتب إجابة دقيقة ومؤكدة من سياسات المتجر..."/></label>
+            <div className="knowledge-actions wide"><button type="button" className="secondary-button" onClick={suggestCurrentKnowledgeAnswer} disabled={knowledgeBusy}>اقتراح إجابة موثوقة من المعرفة والمنتجات</button><small>يُستخدم السؤال الأول من الحقل أعلاه. الاقتراح لا يُنشر تلقائياً.</small></div>
             <label className="knowledge-publish"><input type="checkbox" checked={knowledgeDraft.is_active} onChange={e=>setKnowledgeDraft({...knowledgeDraft,is_active:e.target.checked})}/> نشر هذه المعرفة للزبائن بعد الحفظ</label>
             <div className="knowledge-actions wide"><button className="primary-button" disabled={knowledgeBusy}>{knowledgeBusy?'جارٍ الحفظ...':editingKnowledgeId?'حفظ التعديلات':'حفظ المعرفة'}</button></div>
           </form>
