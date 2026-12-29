@@ -278,9 +278,9 @@ export default function Admin() {
     setEditingKnowledgeId(null);
     setKnowledgeDraft({ title:suggestion.title, category:suggestion.category, question_patterns:suggestion.question_patterns, answer:suggestion.answer, is_active:false });
     setNotice(suggestion.kind==='knowledge'
-      ? 'اقتراح مسودة مبني على إجابة معتمدة سابقة: '+(suggestion.source??'')+'. راجع دقة الإجابة قبل الحفظ.'
+      ? 'اقتراح مسودة مبني على إجابة معتمدة سابقة: '+(suggestion.source??'')+' ('+Math.round((suggestion.confidence??0)*100)+'% تطابق). راجع دقة الإجابة قبل الحفظ.'
       : suggestion.kind==='product'
-        ? 'اقتراح مسودة مبني على بيانات منتج منشور ومتوفر: '+(suggestion.source??'')+'. تحقق من المعلومات قبل الحفظ.'
+        ? 'اقتراح مسودة مبني على بيانات منتج منشور ومتوفر: '+(suggestion.source??'')+' ('+Math.round((suggestion.confidence??0)*100)+'% تطابق). تحقق من المعلومات قبل الحفظ.'
         : suggestion.reason??'اكتب الإجابة يدوياً بعد التحقق.');
     setTab('knowledge');
     window.scrollTo({top:0,behavior:'smooth'});
@@ -295,7 +295,7 @@ export default function Admin() {
     }
     setKnowledgeDraft(current=>({...current,title:current.title.trim()||suggestion.title,category:current.category==='general'?suggestion.category:current.category,answer:suggestion.answer,is_active:false}));
     setNotice(suggestion.kind==='knowledge'
-      ? 'تم اقتراح مسودة من معرفة منشورة: '+(suggestion.source??'')+'. لم يتم النشر؛ راجعها قبل الحفظ.'
+      ? 'تم اقتراح مسودة من معرفة منشورة: '+(suggestion.source??'')+' ('+Math.round((suggestion.confidence??0)*100)+'% تطابق). لم يتم النشر؛ راجعها قبل الحفظ.'
       : 'تم اقتراح مسودة من بيانات المنتج المنشور والمتوفر: '+(suggestion.source??'')+'. لم يتم النشر؛ راجعها قبل الحفظ.');
   }
   function editKnowledge(item:AssistantKnowledge) {
