@@ -1,10 +1,19 @@
 import { normalizeQuestionForGrouping } from './knowledgeGrouping.js';
 
 const stop = new Set(['انا','انت','هو','هي','هذا','هذه','هذي','من','في','على','عن','الى','هل','واش','وش','يا','و','او','ما','كيف','عندي','عندكم','نحب','حاب','اريد','please','the','is','are','do','you','for','and']);
+const synonymGroups = [
+  ['وقتاش','متى','امتى','شحال','قداه','مدة','تاخذ','time'],
+  ['يوصل','توصل','التوصيل','توصيل','دليفري','livraison','delivery','shipping'],
+  ['سلعة','سلعه','منتج','المنتج','product'],
+  ['السعر','سعر','ثمن','بشحال','price','prix'],
+  ['متوفر','كاين','موجود','disponible','available']
+];
+const synonymMap = new Map(synonymGroups.flatMap(group=>group.slice(0,-1).map(word=>[normalizeQuestionForGrouping(word),group[group.length-1]])));
 function words(value) {
   return [...new Set(normalizeQuestionForGrouping(value).split(' ')
     .map(word => word.startsWith('ال') ? word.slice(2) : word)
-    .filter(word => word.length > 1 && !stop.has(word)))];
+    .filter(word => word.length > 1 && !stop.has(word))
+    .map(word=>synonymMap.get(word)??word))];
 }
 function score(a,b) {
   const aa=new Set(words(a)), bb=new Set(words(b));
