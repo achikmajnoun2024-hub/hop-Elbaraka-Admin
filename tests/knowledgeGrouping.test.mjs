@@ -29,7 +29,7 @@ test('keeps unrelated short questions separate',()=>{
 test('does not merge on a single generic shared word',()=>{
   const rows=[
     {question:'سعر توصيل المنتج',item:1},
-    {question:'سعر المنتج',item:2}
+    {question:'سعر الطلب',item:2}
   ];
   assert.equal(groupSimilarQuestions(rows).length,2);
 });
