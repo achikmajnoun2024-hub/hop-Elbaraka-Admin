@@ -281,3 +281,26 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .knowledge-live,.knowledge-draft{font-size:11px;padding:5px 9px;border-radius:20px;white-space:nowrap}
 .knowledge-live{background:#e8f4eb;color:#286344}.knowledge-draft{background:#f5f0e7;color:#80643b}
 @media(max-width:700px){.knowledge-intro{display:grid}.knowledge-summary{grid-template-columns:auto auto;justify-content:start}.knowledge-form{grid-template-columns:1fr}.knowledge-form .wide{grid-column:auto}.knowledge-section-head{align-items:stretch;flex-direction:column}.knowledge-section-head>.admin-search{width:100%}}
+
+/* BARAKA Intelligence analytics */
+.analytics-center{display:grid;gap:24px}
+.analytics-center>.knowledge-intro{align-items:flex-start}
+.analytics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.analytics-grid>article{min-width:0;display:grid;gap:8px;padding:17px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,#fff,#fbfcfa)}
+.analytics-grid span{font-size:12px;color:var(--muted);line-height:1.6}
+.analytics-grid strong{font-size:clamp(19px,2vw,26px);color:#174838;overflow-wrap:anywhere}
+.analytics-grid small,.analytics-footnote{font-size:11px;color:#829087;line-height:1.7}
+.analytics-section{min-width:0;border:1px solid var(--line);border-radius:14px;padding:18px;background:#fff}
+.analytics-section h3{margin:0 0 12px;color:#234537;font-size:17px}
+.analytics-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin-top:12px}
+.analytics-insights article{padding:13px;border-radius:10px;background:#f5f8f4;border:1px solid #e5ece3}
+.analytics-insights strong{font-size:13px;color:#315344}
+.analytics-insights p{margin:7px 0 0;color:#6f7d73;font-size:12px;line-height:1.8}
+.analytics-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.analytics-list{display:grid;gap:0}
+.analytics-list>div{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid #edf0eb;font-size:13px}
+.analytics-list>div:last-child{border-bottom:0}
+.analytics-list span{color:#56665c;min-width:0;overflow-wrap:anywhere}
+.analytics-list strong{color:#244b38;text-align:left;white-space:nowrap;font-size:12px}
+@media(max-width:850px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.analytics-columns{grid-template-columns:1fr}.analytics-center>.knowledge-intro{flex-direction:column}.analytics-center>.knowledge-intro button{width:100%}.analytics-section{padding:14px}}
