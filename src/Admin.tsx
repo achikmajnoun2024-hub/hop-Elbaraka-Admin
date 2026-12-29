@@ -6,6 +6,9 @@ import type { Product } from './lib/supabase';
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
 
 type CustomerMessage = { id:string; customer_name:string|null; customer_phone:string|null; message:string; intent:string; status:'new'|'in_progress'|'resolved'; created_at:string; };
+type AssistantKnowledge = { id:string; title:string; category:string; question_patterns:string[]; answer:string; is_active:boolean; created_at:string; updated_at:string; };
+type KnowledgeDraft = { title:string; category:string; question_patterns:string; answer:string; is_active:boolean; };
+const emptyKnowledge:KnowledgeDraft = { title:'', category:'general', question_patterns:'', answer:'', is_active:false };
 
 type Order = {
   id: string; order_number: number; product_id: string; quantity: number;
@@ -70,10 +73,15 @@ export default function Admin() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState('');
-  const [tab, setTab] = useState<'products'|'orders'|'messages'>('products');
+  const [tab, setTab] = useState<'products'|'orders'|'messages'|'knowledge'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [customerMessages, setCustomerMessages] = useState<CustomerMessage[]>([]);
+  const [assistantKnowledge, setAssistantKnowledge] = useState<AssistantKnowledge[]>([]);
+  const [knowledgeDraft, setKnowledgeDraft] = useState<KnowledgeDraft>(emptyKnowledge);
+  const [editingKnowledgeId, setEditingKnowledgeId] = useState<string|null>(null);
+  const [knowledgeSearch, setKnowledgeSearch] = useState('');
+  const [knowledgeBusy, setKnowledgeBusy] = useState(false);
   const [messageFilter, setMessageFilter] = useState('all');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState(emptyProduct);
@@ -254,6 +262,65 @@ export default function Admin() {
       setNotice('انقطع الاتصال أثناء تحميل رسائل الزبائن. أعد تحديث القائمة.');
     }
   }
+  async function loadAssistantKnowledge() {
+    try {
+      const { data, error } = await supabase!.from('assistant_knowledge').select('*').order('updated_at', { ascending: false });
+      if (error) { setNotice('تعذر تحميل قاعدة معرفة المساعد. تحقق من الصلاحيات والاتصال.'); return; }
+      setAssistantKnowledge((data ?? []) as AssistantKnowledge[]);
+    } catch {
+      setNotice('انقطع الاتصال أثناء تحميل قاعدة المعرفة.');
+    }
+  }
+  function startKnowledgeFromQuestion(question:string) {
+    setEditingKnowledgeId(null);
+    setKnowledgeDraft({ title:question.slice(0,180), category:'general', question_patterns:question, answer:'', is_active:false });
+    setTab('knowledge');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function editKnowledge(item:AssistantKnowledge) {
+    setEditingKnowledgeId(item.id);
+    setKnowledgeDraft({ title:item.title, category:item.category, question_patterns:item.question_patterns.join('\n'), answer:item.answer, is_active:item.is_active });
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  async function saveKnowledge(e:FormEvent) {
+    e.preventDefault();
+    const patterns = [...new Set(knowledgeDraft.question_patterns.split(/[\\n,،]+/).map(x=>x.trim()).filter(Boolean))].slice(0,30);
+    if (knowledgeDraft.title.trim().length<2 || knowledgeDraft.category.trim().length<2 || knowledgeDraft.answer.trim().length<5) {
+      setNotice('أكمل عنوان المعرفة والتصنيف والإجابة قبل الحفظ.'); return;
+    }
+    setKnowledgeBusy(true); setNotice('');
+    try {
+      const { data:{user} } = await supabase!.auth.getUser();
+      const payload = { title:knowledgeDraft.title.trim(), category:knowledgeDraft.category.trim(), question_patterns:patterns, answer:knowledgeDraft.answer.trim(), is_active:knowledgeDraft.is_active, updated_at:new Date().toISOString(), ...(editingKnowledgeId?{}:{created_by:user?.id??null}) };
+      const result = editingKnowledgeId
+        ? await supabase!.from('assistant_knowledge').update(payload).eq('id',editingKnowledgeId)
+        : await supabase!.from('assistant_knowledge').insert(payload);
+      if (result.error) { setNotice('لم يتم حفظ المعرفة. تحقق من الاتصال والبيانات.'); return; }
+      setNotice(knowledgeDraft.is_active?'تم حفظ المعرفة ونشرها في قاعدة المعرفة.':'تم حفظ المعرفة كمسودة ولم تُنشر للزبائن.');
+      setKnowledgeDraft(emptyKnowledge); setEditingKnowledgeId(null); await loadAssistantKnowledge();
+    } catch {
+      setNotice('حدث خطأ اتصال أثناء حفظ المعرفة.');
+    } finally { setKnowledgeBusy(false); }
+  }
+  async function toggleKnowledge(item:AssistantKnowledge) {
+    setKnowledgeBusy(true);
+    try {
+      const {error} = await supabase!.from('assistant_knowledge').update({is_active:!item.is_active,updated_at:new Date().toISOString()}).eq('id',item.id);
+      if(error) setNotice('تعذر تغيير حالة نشر المعرفة.');
+      else { setNotice(item.is_active?'تم إيقاف نشر المعرفة.':'تم نشر المعرفة.'); await loadAssistantKnowledge(); }
+    } catch { setNotice('انقطع الاتصال أثناء تغيير حالة النشر.'); }
+    finally { setKnowledgeBusy(false); }
+  }
+  async function deleteKnowledge(item:AssistantKnowledge) {
+    if(!window.confirm('هل تريد حذف هذه المعرفة نهائياً؟')) return;
+    setKnowledgeBusy(true);
+    try {
+      const {error} = await supabase!.from('assistant_knowledge').delete().eq('id',item.id);
+      if(error) setNotice('تعذر حذف المعرفة.');
+      else { setNotice('تم حذف المعرفة.'); if(editingKnowledgeId===item.id){setEditingKnowledgeId(null);setKnowledgeDraft(emptyKnowledge);} await loadAssistantKnowledge(); }
+    } catch { setNotice('انقطع الاتصال أثناء حذف المعرفة.'); }
+    finally { setKnowledgeBusy(false); }
+  }
   async function updateCustomerMessage(id:string,status:CustomerMessage['status']) {
     try {
       const { error } = await supabase!.from('customer_messages').update({status,updated_at:new Date().toISOString()}).eq('id',id);
@@ -284,7 +351,7 @@ export default function Admin() {
   }
 
   useEffect(() => {
-    if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); }
+    if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); void loadAssistantKnowledge(); }
   }, [authorized]);
 
   // Keep the orders inbox current while the administrator is viewing it.
@@ -532,6 +599,16 @@ export default function Admin() {
   const sortedOrderGroups=Object.entries(orderGroups).sort(([,a],[,b])=>Number(b.orders[0]?.order_number??0)-Number(a.orders[0]?.order_number??0));
   const selectedOrder = orders.find(order=>order.id===selectedOrderId)??null;
   const messageTerm = normalizeSearch(messageSearch);
+  const learningMessages = customerMessages.filter(m=>m.intent==='assistant_handoff');
+  const learningGroups = Object.values(learningMessages.reduce((groups,m)=>{
+    const question = m.message.replace(/^سؤال لم يفهمه المساعد \\(مراجعة المعرفة\\):\\s*/,'').trim();
+    const key = normalizeSearch(question);
+    if(!groups[key]) groups[key]={question,items:[] as CustomerMessage[]};
+    groups[key].items.push(m);
+    return groups;
+  },{} as Record<string,{question:string;items:CustomerMessage[]}>)).sort((x,y)=>y.items.length-x.items.length || new Date(y.items[0].created_at).getTime()-new Date(x.items[0].created_at).getTime());
+  const knowledgeTerm = normalizeSearch(knowledgeSearch);
+  const visibleKnowledge = assistantKnowledge.filter(k=>!knowledgeTerm || [k.title,k.category,k.answer,...k.question_patterns].some(v=>normalizeSearch(v).includes(knowledgeTerm)));
   const visibleMessages = customerMessages.filter(m => {
     const statusMatch = messageFilter === 'all' || m.status === messageFilter;
     const searchMatch = !messageTerm || [m.customer_name ?? '',m.customer_phone ?? '',m.message]
@@ -550,7 +627,7 @@ export default function Admin() {
     <header className="admin-top"><a href={storeUrl} className="brand"><span className="brand-mark">ب</span><span>إدارة متجر البركة<small>{email}</small></span></a><button className="secondary-button" onClick={logout}>تسجيل الخروج</button></header>
     <div className="admin-wrap"><div className="admin-title"><div><span className="eyebrow">لوحة التحكم</span><h1>مرحباً بك في إدارة المتجر</h1><p>تحكم في منتجاتك وطلبات الزبائن من مكان واحد.</p></div><a className="secondary-button" href={storeUrl}>عرض المتجر</a></div>
       <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
-      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button><button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages()}}>رسائل الزبائن {customerMessages.filter(m=>m.status==='new').length>0&&<span className="tab-count">{customerMessages.filter(m=>m.status==='new').length}</span>}</button></nav>
+      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button><button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages()}}>رسائل الزبائن {customerMessages.filter(m=>m.status==='new').length>0&&<span className="tab-count">{customerMessages.filter(m=>m.status==='new').length}</span>}</button><button className={tab==='knowledge'?'active':''} onClick={()=>{setTab('knowledge');void loadAssistantKnowledge()}}>معرفة المساعد</button></nav>
       {notice && <p className="admin-notice">{notice}</p>}
       {tab==='products' ? <section className="admin-panel">
         <div className="admin-list-heading"><div><h2 className="subheading">إدارة المنتجات</h2><p className="panel-subtitle">أضف المنتجات وعدّل بياناتها وروابط صفحاتها.</p></div><button type="button" className="primary-button" onClick={()=>{resetDraft();setProductWizardOpen(true);setProductStep(0);}}>＋ إضافة منتج جديد</button></div>
@@ -585,7 +662,7 @@ export default function Admin() {
         <div className="order-product-filter"><label>عرض طلبات المنتج<select value={productOrderFilter} onChange={e=>setProductOrderFilter(e.target.value)}><option value="all">كل المنتجات</option>{products.map(p=><option value={p.id} key={p.id}>{p.name_ar}</option>)}</select></label></div>
         <div className="order-product-groups">{sortedOrderGroups.map(([productId,group])=><section className="order-product-group" key={productId}><header><h3>{group.name}</h3><span>{group.orders.length} طلب</span></header><div className="order-summary-list">{group.orders.map(o=><button type="button" className="order-summary" key={o.id} onClick={()=>setSelectedOrderId(o.id)}><strong>#{o.order_number}</strong><span>{o.customer_name}</span><small>{new Date(o.created_at).toLocaleDateString('ar-DZ')}</small><b className={`order-status status-${o.status}`}>{statusNames[o.status]}</b><span className="summary-open">التفاصيل ←</span></button>)}</div></section>)}{!visibleOrders.length&&<p className="state">لا توجد طلبات تطابق البحث أو الفلتر.</p>}</div>
         {selectedOrder&&<div className="order-detail-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setSelectedOrderId(null);}}><section className="order-detail-dialog" role="dialog" aria-modal="true" aria-label={'تفاصيل الطلب '+selectedOrder.order_number}><div className="wizard-heading"><div><span className="eyebrow">تفاصيل الطلب</span><h2>طلب رقم #{selectedOrder.order_number}</h2></div><button type="button" className="secondary-button" onClick={()=>setSelectedOrderId(null)}>إغلاق</button></div><p className="order-detail-product">{selectedOrder.products?.name_ar??'منتج محذوف'} · {new Date(selectedOrder.created_at).toLocaleString('ar-DZ')}</p><div className="order-data"><span>الزبون: <b>{selectedOrder.customer_name}</b></span><span>الهاتف: <a href={`tel:${selectedOrder.customer_phone}`}>{selectedOrder.customer_phone}</a></span><span>الولاية: {selectedOrder.wilaya}</span><span>البلدية: {selectedOrder.commune||'غير مسجلة في الطلبات القديمة'}</span><span className="wide">العنوان: {selectedOrder.delivery_address}</span><span>الكمية: <b>{selectedOrder.quantity}</b></span><span>سعر الوحدة: {formatPrice(selectedOrder.unit_price_dzd)}</span><span className="wide order-total">المبلغ النهائي شامل التوصيل: <b>{formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)}</b></span>{selectedOrder.customer_note&&<span className="wide order-customer-note">ملاحظة الزبون: {selectedOrder.customer_note}</span>}</div><div className="order-contact-actions"><a href={`tel:${selectedOrder.customer_phone}`}>اتصال بالزبون</a><a href={'https://wa.me/'+selectedOrder.customer_phone.replace(/\D/g,'').replace(/^0/,'213')+'?text='+encodeURIComponent('السلام عليكم '+selectedOrder.customer_name+'، طلبك رقم #'+selectedOrder.order_number+' من متجر البركة. المنتج: '+(selectedOrder.products?.name_ar??'المنتج')+'. الكمية: '+selectedOrder.quantity+'. المبلغ النهائي شامل التوصيل: '+formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)+'. '+(selectedOrder.status==='pending'?'يرجى تأكيد الطلب من فضلك.':'إذا كان لديك أي استفسار نحن في خدمتك.'))} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a><button type="button" onClick={()=>void navigator.clipboard?.writeText(selectedOrder.delivery_address)}>نسخ العنوان</button></div><div className="order-card-foot"><strong className={`order-status status-${selectedOrder.status}`}>{statusNames[selectedOrder.status]}</strong><select aria-label="تغيير حالة الطلب" value={selectedOrder.status} disabled={updatingOrderId!==null} onChange={e=>void updateStatus(selectedOrder,e.target.value as Order['status'])}><option value="pending">قيد الانتظار</option><option value="confirmed">تأكيد الطلب</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">إلغاء الطلب</option></select>{updatingOrderId===selectedOrder.id&&<small className="order-saving">جارٍ التحديث...</small>}</div></section></div>}
-      </section> : <section className="admin-panel">
+      </section> : tab==='messages' ? <section className="admin-panel">
         <div className="orders-heading"><div><h2>رسائل الزبائن <span className="admin-result-count">{visibleMessages.length} / {customerMessages.length}</span></h2><p className="panel-subtitle">الرسائل التي تحتاج إلى متابعة بشرية.</p><input className="admin-search" type="search" value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} placeholder="ابحث في نص الرسالة أو اسم الزبون أو هاتفه..." aria-label="البحث في الرسائل"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadCustomerMessages()}>تحديث</button><select value={messageFilter} onChange={e=>setMessageFilter(e.target.value)}><option value="all">كل الرسائل</option><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div></div>
         <div className="message-inbox">{visibleMessages.map(m=><article className="customer-message-card" key={m.id}>
           <div className="order-card-head"><strong>{m.customer_name?.trim()||'زبون بدون اسم'}</strong><span>{new Date(m.created_at).toLocaleString('ar-DZ')}</span></div>
@@ -593,6 +670,27 @@ export default function Admin() {
           <div className="customer-message-meta"><span>الهاتف: {m.customer_phone ? <a href={`tel:${m.customer_phone}`}>{m.customer_phone}</a> : 'لم يترك رقم هاتف'}</span><span>المصدر: مساعد المتجر</span></div>
           <div className="order-card-foot"><strong>{messageStatusNames[m.status]}</strong><select aria-label="تغيير حالة الرسالة" value={m.status} onChange={e=>void updateCustomerMessage(m.id,e.target.value as CustomerMessage['status'])}><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
         </article>)}{!visibleMessages.length&&<p className="state">لا توجد رسائل في هذا التصنيف.</p>}</div>
+      </section> : <section className="admin-panel knowledge-center">
+        <div className="knowledge-intro"><div><span className="eyebrow">BARAKA INTELLIGENCE</span><h2>مركز معرفة المساعد</h2><p>راجع الأسئلة التي لم يفهمها المساعد، اجمع المتكرر منها، ثم أنشئ إجابات معتمدة. لا تُنشر أي إجابة تلقائياً.</p></div><div className="knowledge-summary"><strong>{learningMessages.length}</strong><span>سؤال غير مفهوم</span><strong>{learningGroups.length}</strong><span>مجموعة أسئلة</span><strong>{assistantKnowledge.filter(k=>k.is_active).length}</strong><span>معرفة منشورة</span></div></div>
+        <section className="knowledge-section">
+          <div className="knowledge-section-head"><div><h3>الأسئلة التي تحتاج مراجعة</h3><p>الأسئلة المرسلة بموافقة الزبون بعد إخفاء بيانات الاتصال.</p></div><button className="secondary-button" type="button" onClick={()=>void loadCustomerMessages()}>تحديث الأسئلة</button></div>
+          <div className="knowledge-question-list">{learningGroups.map((group,i)=><article className="knowledge-question" key={normalizeSearch(group.question)}><div><span className="knowledge-count">{group.items.length} {group.items.length===1?'مرة':'مرات'}</span><span className="knowledge-date">{new Date(group.items[0].created_at).toLocaleDateString('ar-DZ')}</span></div><p>{group.question}</p><small>{group.items.filter(x=>x.status==='resolved').length} تمت مراجعتها · {group.items.filter(x=>x.status!=='resolved').length} بانتظار المراجعة</small><div className="knowledge-actions"><button type="button" className="primary-button" onClick={()=>startKnowledgeFromQuestion(group.question)}>إنشاء إجابة لهذه المسألة</button>{group.items.some(x=>x.status!=='resolved')&&<button type="button" className="secondary-button" onClick={()=>void Promise.all(group.items.filter(x=>x.status!=='resolved').map(x=>updateCustomerMessage(x.id,'resolved')))}>تعليم كمراجع</button>}</div></article>)}{!learningGroups.length&&<p className="state">لا توجد أسئلة غير مفهومة مسجلة حتى الآن. ستظهر هنا فقط الأسئلة التي وافق أصحابها على مشاركتها لتحسين المساعد.</p>}</div>
+        </section>
+        <section className="knowledge-section">
+          <div className="knowledge-section-head"><div><h3>{editingKnowledgeId?'تعديل معرفة':'إضافة معرفة جديدة'}</h3><p>اكتب جواباً واضحاً، وحدد الكلمات أو الأسئلة التي قد يستخدمها الزبون للوصول إليه.</p></div>{editingKnowledgeId&&<button type="button" className="secondary-button" onClick={()=>{setEditingKnowledgeId(null);setKnowledgeDraft(emptyKnowledge);}}>إلغاء التعديل</button>}</div>
+          <form className="knowledge-form" onSubmit={saveKnowledge}>
+            <label>عنوان المعرفة<input required maxLength={180} value={knowledgeDraft.title} onChange={e=>setKnowledgeDraft({...knowledgeDraft,title:e.target.value})} placeholder="مثال: مدة التوصيل"/></label>
+            <label>التصنيف<input required maxLength={80} value={knowledgeDraft.category} onChange={e=>setKnowledgeDraft({...knowledgeDraft,category:e.target.value})} placeholder="الشحن، الدفع، المنتجات..."/></label>
+            <label className="wide">الأسئلة والكلمات البديلة<textarea rows={3} value={knowledgeDraft.question_patterns} onChange={e=>setKnowledgeDraft({...knowledgeDraft,question_patterns:e.target.value})} placeholder="كل سؤال أو عبارة في سطر مستقل"/></label>
+            <label className="wide">الإجابة المعتمدة<textarea required rows={5} maxLength={4000} value={knowledgeDraft.answer} onChange={e=>setKnowledgeDraft({...knowledgeDraft,answer:e.target.value})} placeholder="اكتب إجابة دقيقة ومؤكدة من سياسات المتجر..."/></label>
+            <label className="knowledge-publish"><input type="checkbox" checked={knowledgeDraft.is_active} onChange={e=>setKnowledgeDraft({...knowledgeDraft,is_active:e.target.checked})}/> نشر هذه المعرفة للزبائن بعد الحفظ</label>
+            <div className="knowledge-actions wide"><button className="primary-button" disabled={knowledgeBusy}>{knowledgeBusy?'جارٍ الحفظ...':editingKnowledgeId?'حفظ التعديلات':'حفظ المعرفة'}</button></div>
+          </form>
+        </section>
+        <section className="knowledge-section">
+          <div className="knowledge-section-head"><div><h3>قاعدة المعرفة</h3><p>{visibleKnowledge.length} من أصل {assistantKnowledge.length} معرفة</p></div><input className="admin-search" type="search" value={knowledgeSearch} onChange={e=>setKnowledgeSearch(e.target.value)} placeholder="ابحث في المعرفة..."/></div>
+          <div className="knowledge-entry-list">{visibleKnowledge.map(item=><article className="knowledge-entry" key={item.id}><div className="knowledge-entry-head"><div><span className="knowledge-category">{item.category}</span><h4>{item.title}</h4></div><span className={item.is_active?'knowledge-live':'knowledge-draft'}>{item.is_active?'منشورة':'مسودة'}</span></div><p>{item.answer}</p>{item.question_patterns.length>0&&<small>عبارات البحث: {item.question_patterns.join(' · ')}</small>}<div className="knowledge-actions"><button type="button" className="secondary-button" disabled={knowledgeBusy} onClick={()=>editKnowledge(item)}>تعديل</button><button type="button" className="secondary-button" disabled={knowledgeBusy} onClick={()=>void toggleKnowledge(item)}>{item.is_active?'إيقاف النشر':'نشر'}</button><button type="button" className="delete-product-button" disabled={knowledgeBusy} onClick={()=>void deleteKnowledge(item)}>حذف</button></div></article>)}{!visibleKnowledge.length&&<p className="state">لا توجد معرفة محفوظة تطابق البحث.</p>}</div>
+        </section>
       </section>}
     </div>
   </main>;
