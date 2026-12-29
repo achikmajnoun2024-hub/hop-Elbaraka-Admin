@@ -19,9 +19,9 @@ alias('نهار ايام يوم jours days jour', 'day');
 
 export function normalizeQuestionForGrouping(value) {
   return String(value ?? '').toLocaleLowerCase('ar').normalize('NFKC').normalize('NFD')
-    .replace(/[\\u064B-\\u065F\\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي')
+    .replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي')
     .replace(/[ة]/g, 'ه').replace(/[ـ]/g, '').replace(/[’']/g, '')
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ').trim();
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 function tokens(question) {
   return [...new Set(normalizeQuestionForGrouping(question).split(' ')
