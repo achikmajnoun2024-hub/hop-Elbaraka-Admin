@@ -248,3 +248,36 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .order-audit-log time,.order-audit-log small,.order-audit-log li p{font-size:12px;color:var(--muted)}
 .order-audit-log li p{margin:6px 0}
 .order-audit-log small{display:block;line-height:1.6;overflow-wrap:anywhere}
+
+/* BARAKA INTELLIGENCE knowledge center */
+.knowledge-center{display:grid;gap:22px}
+.knowledge-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:20px;border:1px solid #e4eae3;border-radius:15px;background:linear-gradient(130deg,#f8fbf8,#fff)}
+.knowledge-intro h2{margin:5px 0 7px!important}
+.knowledge-intro p,.knowledge-section-head p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+.knowledge-summary{display:grid;grid-template-columns:auto auto;gap:4px 10px;align-items:center;min-width:150px}
+.knowledge-summary strong{font-size:20px;color:var(--green);font-variant-numeric:tabular-nums}
+.knowledge-summary span{font-size:11px;color:var(--muted)}
+.knowledge-section{border:1px solid var(--line);border-radius:14px;padding:17px;background:#fff;min-width:0}
+.knowledge-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.knowledge-section-head h3{margin:0 0 5px;font-size:17px;color:#244235}
+.knowledge-question-list,.knowledge-entry-list{display:grid;gap:10px}
+.knowledge-question,.knowledge-entry{padding:14px;border:1px solid #e5ebe5;border-radius:12px;background:#fbfdfb;min-width:0}
+.knowledge-question>div:first-child{display:flex;align-items:center;gap:9px}
+.knowledge-count,.knowledge-category{display:inline-flex;padding:4px 9px;border-radius:20px;background:#edf3ed;color:#315c45;font-size:11px;font-weight:700}
+.knowledge-date,.knowledge-question small,.knowledge-entry small{color:#839087;font-size:11px}
+.knowledge-question p{margin:12px 0 7px;line-height:1.8;overflow-wrap:anywhere}
+.knowledge-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.knowledge-actions button{min-height:38px;font-size:12px}
+.knowledge-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.knowledge-form label{display:grid;gap:7px;font-size:13px;color:#56665c;font-weight:600;min-width:0}
+.knowledge-form input:not([type=checkbox]),.knowledge-form textarea{width:100%;min-width:0;border:1px solid #dce3db;border-radius:10px;padding:11px 13px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.knowledge-form textarea{resize:vertical;line-height:1.8}
+.knowledge-form .wide{grid-column:1/-1}
+.knowledge-publish{display:flex!important;align-items:center;gap:9px!important}
+.knowledge-publish input{width:18px;height:18px;accent-color:var(--green)}
+.knowledge-entry-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.knowledge-entry h4{margin:7px 0;font-size:15px}
+.knowledge-entry p{margin:8px 0;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;color:#40574a}
+.knowledge-live,.knowledge-draft{font-size:11px;padding:5px 9px;border-radius:20px;white-space:nowrap}
+.knowledge-live{background:#e8f4eb;color:#286344}.knowledge-draft{background:#f5f0e7;color:#80643b}
+@media(max-width:700px){.knowledge-intro{display:grid}.knowledge-summary{grid-template-columns:auto auto;justify-content:start}.knowledge-form{grid-template-columns:1fr}.knowledge-form .wide{grid-column:auto}.knowledge-section-head{align-items:stretch;flex-direction:column}.knowledge-section-head>.admin-search{width:100%}}
