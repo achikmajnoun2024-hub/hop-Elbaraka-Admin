@@ -8,7 +8,7 @@ test('reuses an approved answer for a close question',()=>{
 });
 test('creates product facts only from published in-stock own products',()=>{
  const result=suggestKnowledgeDraft('عندكم كابل شحن سريع؟',[],[product]);
- assert.equal(result.kind,'product'); assert.match(result.answer,/1,800/); assert.match(result.answer,/شامل التوصيل/);
+ assert.equal(result.kind,'product'); assert.ok(result.answer.includes(new Intl.NumberFormat('ar-DZ',{maximumFractionDigits:0}).format(1800))); assert.match(result.answer,/شامل التوصيل/);
 });
 test('does not invent an answer when no source matches',()=>{
  const result=suggestKnowledgeDraft('هل تضمنون توصيل خلال ساعة؟',[],[]);
