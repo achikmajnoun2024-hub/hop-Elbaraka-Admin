@@ -24,7 +24,7 @@ export function suggestKnowledgeDraft(question, knowledge, products) {
   const normalized=normalizeQuestionForGrouping(question);
   if(!normalized) return {kind:'none',reason:'السؤال فارغ.'};
   let best=null,bestScore=0;
-  for(const entry of knowledge.filter(item=>item.is_active)) {
+  for(const entry of knowledge.filter(item=>item.is_active && typeof item.answer==='string' && item.answer.trim().length>=5)) {
     for(const pattern of [entry.title,...(entry.question_patterns??[])]) {
       const match=scoreWords(question,pattern);
       if(match.common>=2 && match.value>bestScore) {best=entry;bestScore=match.value;}
@@ -33,7 +33,7 @@ export function suggestKnowledgeDraft(question, knowledge, products) {
   if(best && bestScore>=0.68) {
     return {kind:'knowledge',title:best.title,category:best.category,question_patterns:question,answer:best.answer,source:best.title,confidence:bestScore};
   }
-  const candidates=products.filter(p=>p.is_published && p.product_type==='own' && p.stock_quantity>0)
+  const candidates=products.filter(p=>p.is_published && p.product_type==='own' && Number.isFinite(Number(p.price_dzd)) && Number(p.price_dzd)>0 && Number.isFinite(Number(p.stock_quantity)) && p.stock_quantity>0)
     .map(p=>{
       const nameMatch=scoreWords(question,p.name_ar);
       const descriptionMatch=scoreWords(question,p.description_ar??'');
