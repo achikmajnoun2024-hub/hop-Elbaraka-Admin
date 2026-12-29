@@ -2,8 +2,8 @@ const stopWords = new Set([
   'انا','انت','انتم','هو','هي','هذا','هذه','هذي','ذلك','لي','من','في','على','عن','الى','هل','واش','وش','يا','و','او','ب','ل','ال','ما','ماذا','كيف','عندي','عندكم','نحب','حاب','اريد','اراه','من فضلك','لو سمحت','please','the','a','an','is','are','do','does','i','you','we','it','to','for','of','and','or','my','your'
 ]);
 const aliases = new Map();
-function alias(words, canonical) { for (const word of words.split(' ')) aliases.set(word, canonical); }
-alias('وقتاش متى امتى شحال قداه مدة وقت وقتها', 'time');
+function alias(words, canonical) { for (const word of words.split(' ')) aliases.set(normalizeQuestionForGrouping(word), canonical); }
+alias('وقتاش متى امتى شحال قداه مدة وقت وقتها تاخذ', 'time');
 alias('يوصل توصيل توصل وصل يوصلني يوصلولي دليفري دليفريه livraison delivery shipping ship', 'delivery');
 alias('سلعة منتج المنتجات بضاعة حاجة article product item', 'product');
 alias('تأخر متأخر تأخرت يتأخر retard late delayed delay', 'delay');
