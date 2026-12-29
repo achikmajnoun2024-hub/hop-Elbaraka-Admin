@@ -25,6 +25,7 @@ export function normalizeQuestionForGrouping(value) {
 }
 function tokens(question) {
   return [...new Set(normalizeQuestionForGrouping(question).split(' ')
+    .map(word => word.startsWith('لل') ? word.slice(2) : word.startsWith('ال') ? word.slice(2) : word)
     .filter(word => word.length > 1 && !stopWords.has(word))
     .map(word => aliases.get(word) ?? word))];
 }
