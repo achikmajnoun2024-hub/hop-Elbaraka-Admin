@@ -480,6 +480,7 @@ export default function Admin() {
       description_ar: draft.description_ar.trim() || null, description_fr: draft.description_fr.trim() || null,
       price_dzd: price, compare_at_price_dzd: compare, stock_quantity: stock,
       category_id: draft.category_id || classifyProductCategory(draft.name_ar+' '+draft.description_ar,categories),
+      auto_hidden_for_stock: false,
       is_published: draft.is_published, image_urls: draft.image_urls,
       product_type: draft.product_type,
       affiliate_url: draft.product_type === 'affiliate' ? draft.affiliate_url.trim() : null,
