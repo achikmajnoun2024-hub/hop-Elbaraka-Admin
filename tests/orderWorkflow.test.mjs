@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canTransitionOrderStatus } from '../src/orderWorkflow.js';
+import { canConfirmOrder, canTransitionOrderStatus } from '../src/orderWorkflow.js';
 
 test('allows the intended forward order workflow', () => {
   assert.equal(canTransitionOrderStatus('pending', 'confirmed'), true);
@@ -32,4 +32,12 @@ test('keeps the current status selectable', () => {
   for (const status of ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled']) {
     assert.equal(canTransitionOrderStatus(status, status), true);
   }
+});
+
+test('requires completed manual review before confirming flagged orders', () => {
+  assert.equal(canConfirmOrder('new', null, null), true);
+  assert.equal(canConfirmOrder('review', null, null), false);
+  assert.equal(canConfirmOrder('review', '2026-12-30T13:00:00.000Z', null), false);
+  assert.equal(canConfirmOrder('review', null, 'admin-user-id'), false);
+  assert.equal(canConfirmOrder('review', '2026-12-30T13:00:00.000Z', 'admin-user-id'), true);
 });
