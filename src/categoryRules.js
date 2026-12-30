@@ -14,7 +14,7 @@ export function classifyProductCategory(value,categories=[]){
  return categories.find(c=>c.slug===(rule?.slug??'other'))?.id??null;
 }
 export function createCategorySlug(value,suffix=Date.now().toString(36)){
- const base=String(value??'').trim().toLocaleLowerCase().normalize('NFKC')
+ const base=String(value??'').trim().toLocaleLowerCase().normalize('NFKC').replace(/[أإآٱ]/g,'ا')
   .replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,50).replace(/-+$/g,'');
  const unique=String(suffix??'').toLocaleLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,20)||Date.now().toString(36);
  return (base||'category')+'-'+unique;
