@@ -240,6 +240,54 @@ export default function Admin() {
     }
   }
 
+
+  async function loadSellerRequests() {
+    const [r,settings]=await Promise.all([
+      supabase!.from('seller_subscription_requests').select('id,seller_id,payment_method,payment_reference,proof_path,identity_path,status,admin_note,created_at,seller_profiles(store_name,contact_phone)').order('created_at',{ascending:false}),
+      supabase!.from('marketplace_settings').select('*').eq('id',true).maybeSingle()
+    ]);
+    if(r.error||settings.error){setNotice('تعذر تحميل طلبات اشتراك البائعين.');return;}
+    setSellerRequests(r.data||[]);
+    setSellerPrice(String(settings.data?.subscription_price_dzd??0));
+    setSellerDays(String(settings.data?.subscription_duration_days??30));
+    setCcpName(settings.data?.ccp_account_name||'');
+    setCcpNumber(settings.data?.ccp_account_number||'');
+    setPaymentInstructions(settings.data?.payment_instructions||'');
+  }
+  async function openSellerDocument(path:string) {
+    const {data,error}=await supabase!.storage.from('seller-private-documents').createSignedUrl(path,120);
+    if(error||!data?.signedUrl){setNotice('تعذر فتح الوثيقة الخاصة.');return;}
+    window.open(data.signedUrl,'_blank','noopener,noreferrer');
+  }
+  async function reviewSellerRequest(request:any,approved:boolean) {
+    if(sellerBusy)return;
+    const note=window.prompt(approved?'ملاحظة إدارية اختيارية:':'سبب الرفض (اختياري):',request.admin_note||'');
+    if(note===null)return;
+    setSellerBusy(true);
+    try{
+      const {data:{user}}=await supabase!.auth.getUser();
+      const {error}=await supabase!.from('seller_subscription_requests').update({status:approved?'approved':'rejected',admin_note:note.trim()||null,reviewed_by:user?.id||null,reviewed_at:new Date().toISOString()}).eq('id',request.id);
+      if(error)throw error;
+      const expiry=new Date(Date.now()+Math.max(1,Number(sellerDays)||30)*86400000).toISOString();
+      const profileUpdate=approved?{status:'active',subscription_status:'active',subscription_expires_at:expiry}:{status:'rejected',subscription_status:'rejected'};
+      const {error:profileError}=await supabase!.from('seller_profiles').update(profileUpdate).eq('user_id',request.seller_id);
+      if(profileError)throw profileError;
+      setNotice(approved?'تمت الموافقة وتفعيل المتجر والاشتراك.':'تم رفض الطلب.');
+      await loadSellerRequests();
+    }catch(e:any){setNotice('تعذر مراجعة الطلب: '+(e?.message||'حاول مجدداً'));}
+    finally{setSellerBusy(false);}
+  }
+  async function saveMarketplaceSettings(e:FormEvent) {
+    e.preventDefault();
+    const price=Number(sellerPrice),days=Number(sellerDays);
+    if(!Number.isInteger(price)||price<0||!Number.isInteger(days)||days<1||days>3650){setNotice('تحقق من سعر الاشتراك ومدته.');return;}
+    setSellerBusy(true);
+    const {error}=await supabase!.from('marketplace_settings').update({subscription_price_dzd:price,subscription_duration_days:days,ccp_account_name:ccpName.trim()||null,ccp_account_number:ccpNumber.trim()||null,payment_instructions:paymentInstructions.trim()||null,updated_at:new Date().toISOString()}).eq('id',true);
+    setSellerBusy(false);
+    setNotice(error?'تعذر حفظ إعدادات الاشتراك.':'تم حفظ إعدادات الاشتراك وبيانات CCP.');
+    if(!error)await loadSellerRequests();
+  }
+
   async function loadProducts() {
     try {
       const productRows: Product[] = [];
@@ -459,6 +507,7 @@ export default function Admin() {
   useEffect(() => {
     if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); void loadAssistantKnowledge(); }
   }, [authorized]);
+  useEffect(()=>{if(authorized&&tab==='sellers')void loadSellerRequests();},[authorized,tab]);
 
   // Keep the orders inbox current while the administrator is viewing it.
   useEffect(() => {
