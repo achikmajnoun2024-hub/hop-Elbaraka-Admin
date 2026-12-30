@@ -110,6 +110,7 @@ export default function Admin() {
   const [productOrderFilter, setProductOrderFilter] = useState('all');
   const [productKindFilter, setProductKindFilter] = useState<'all'|'own'|'affiliate'>('all');
   const [affiliateClickCounts, setAffiliateClickCounts] = useState<Record<string,number>>({});
+  const [recentAffiliateClickCounts, setRecentAffiliateClickCounts] = useState<Record<string,number>>({});
 
   async function verifyAdmin() {
     if (!supabase) {
@@ -258,9 +259,9 @@ export default function Admin() {
         }
       }
       if (auxiliaryLoadWarnings.length) setNotice(auxiliaryLoadWarnings.join(' '));
-      const clickRows: { product_id: string }[] = []
+      const clickRows: { product_id: string; created_at: string }[] = []
       for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase!.from('affiliate_clicks').select('product_id')
+        const { data, error } = await supabase!.from('affiliate_clicks').select('product_id,created_at')
           .range(offset, offset + 499);
         if (error) {
           setNotice('تم تحميل المنتجات، لكن تعذر تحديث إحصائيات روابط الشركاء.');
@@ -270,8 +271,17 @@ export default function Admin() {
         if ((data ?? []).length < 500) break;
       }
       const counts: Record<string,number> = {};
-      clickRows.forEach((row) => { counts[row.product_id] = (counts[row.product_id] ?? 0) + 1; });
+      const recentCounts: Record<string,number> = {};
+      const recentSince = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      clickRows.forEach((row) => {
+        counts[row.product_id] = (counts[row.product_id] ?? 0) + 1;
+        const createdAt = new Date(row.created_at).getTime();
+        if (Number.isFinite(createdAt) && createdAt >= recentSince && createdAt <= Date.now()) {
+          recentCounts[row.product_id] = (recentCounts[row.product_id] ?? 0) + 1;
+        }
+      });
       setAffiliateClickCounts(counts);
+      setRecentAffiliateClickCounts(recentCounts);
     } catch {
       setNotice('انقطع الاتصال أثناء تحميل المنتجات. حدّث القائمة للتحقق من البيانات.');
     }
@@ -761,7 +771,7 @@ export default function Admin() {
   const productTerm = normalizeSearch(productSearch);
   const visibleProducts = products.filter(p => (productKindFilter === 'all' || (p.product_type ?? 'own') === productKindFilter) && (!productTerm || [p.name_ar,p.name_fr ?? '',p.slug]
     .some(value => normalizeSearch(value).includes(productTerm))));
-  const storeAnalytics = buildStoreAnalytics({orders,products,messages:customerMessages,affiliateClickCounts});
+  const storeAnalytics = buildStoreAnalytics({orders,products,messages:customerMessages,affiliateClickCounts:recentAffiliateClickCounts});
   const messageStatusNames:Record<CustomerMessage['status'],string>={new:'جديدة',in_progress:'قيد المعالجة',resolved:'تم الحل'};
   const statusNames: Record<Order['status'], string> = {
     pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
