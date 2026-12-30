@@ -262,6 +262,7 @@ export default function Admin() {
       const clickRows: { product_id: string; clicked_at: string }[] = []
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase!.from('affiliate_clicks').select('product_id,clicked_at')
+          .order('clicked_at', { ascending: true }).order('id', { ascending: true })
           .range(offset, offset + 499);
         if (error) {
           setNotice('تم تحميل المنتجات، لكن تعذر تحديث إحصائيات روابط الشركاء.');
