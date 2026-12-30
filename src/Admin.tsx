@@ -504,19 +504,9 @@ export default function Admin() {
 
   async function loadOrders() {
     try {
-      const rows: Order[] = [];
-      for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase!.from('orders')
-           .select('*, products(name_ar, slug, supplier_product_code)').order('order_number', { ascending: false })
-          .range(offset, offset + 499);
-        if (error) {
-          setNotice('تعذر تحميل الطلبات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
-          return;
-        }
-        rows.push(...((data ?? []) as Order[]));
-        if ((data ?? []).length < 500) break;
-      }
-      setOrders(rows);
+      const {data,error}=await supabase!.rpc('admin_get_orders');
+      if(error){setNotice('تعذر تحميل الطلبات. تحقق من صلاحيات الإدارة ثم أعد المحاولة.');return;}
+      setOrders((data??[]) as Order[]);
     } catch {
       setNotice('انقطع الاتصال أثناء تحميل الطلبات. حدّث القائمة للتحقق من حالتها.');
     }
