@@ -293,8 +293,16 @@ export default function Admin() {
     if(!product.name_ar?.trim()||Number(product.price_dzd)<=0||!product.image_urls?.length||Number(product.stock_quantity)<1){
       setNotice('لا يمكن نشر المنتج قبل اكتمال الاسم والسعر والصورة وتوفر قطعة واحدة على الأقل.');return;
     }
-    if(!window.confirm('نشر هذا المنتج في متجر البركة؟'))return;
     setSellerBusy(true);
+    const {data:seller,error:sellerError}=await supabase!.from('seller_profiles')
+      .select('status,subscription_status,subscription_expires_at').eq('user_id',product.seller_id).maybeSingle();
+    if(sellerError||!seller||seller.status!=='active'||seller.subscription_status!=='active'||
+       (seller.subscription_expires_at&&new Date(seller.subscription_expires_at).getTime()<=Date.now())){
+      setSellerBusy(false);
+      setNotice('لا يمكن نشر المنتج لأن متجر البائع موقوف أو اشتراكه غير نشط.');
+      return;
+    }
+    if(!window.confirm('نشر هذا المنتج في متجر البركة؟')){setSellerBusy(false);return;}
     const {error}=await supabase!.from('products').update({is_published:true}).eq('id',product.id);
     setSellerBusy(false);
     if(error){setNotice('تعذر نشر المنتج. تحقق من بياناته ثم أعد المحاولة.');return;}
