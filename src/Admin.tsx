@@ -282,8 +282,9 @@ export default function Admin() {
       });
       if(error)throw error;
       const {error:cleanupError}=await supabase!.storage.from('seller-private-documents').remove(approved?[request.identity_path]:[request.identity_path,request.proof_path]);
-      if(cleanupError)setNotice('تم تحديث الاشتراك، لكن تعذر حذف وثيقة الهوية تلقائياً. أعد المحاولة من التخزين الخاص.');
-      setNotice(approved?'تمت الموافقة وتفعيل المتجر والاشتراك.':'تم رفض الطلب.');
+      setNotice(cleanupError
+        ? (approved?'تم تفعيل الاشتراك، لكن تعذر حذف صورة الهوية تلقائياً. احذفها من الوثائق الخاصة بعد التحقق.':'تم رفض الطلب، لكن تعذر حذف إحدى الوثائق الخاصة تلقائياً.')
+        : (approved?'تمت الموافقة وتفعيل المتجر والاشتراك، وحُذفت صورة الهوية.':'تم رفض الطلب وحُذفت الوثائق الخاصة.'));
       await loadSellerRequests();
     }catch(e:any){setNotice('تعذر مراجعة الطلب: '+(e?.message||'حاول مجدداً'));}
     finally{setSellerBusy(false);}
