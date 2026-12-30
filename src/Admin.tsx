@@ -6,7 +6,7 @@ import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
 import { buildStoreAnalytics } from './storeAnalytics.js';
 import { classifyProductCategory, createCategorySlug } from './categoryRules.js';
 import { preserveAutoHiddenForStock } from './productVisibility.js';
-import { canTransitionOrderStatus } from './orderWorkflow.js';
+import { canConfirmOrder, canTransitionOrderStatus } from './orderWorkflow.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -709,6 +709,10 @@ export default function Admin() {
 
   async function updateStatus(order: Order, status: Order['status']) {
     if (order.status === status || updatingOrderId) return;
+    if (status === 'confirmed' && !canConfirmOrder(order.review_status, order.reviewed_at, order.reviewed_by)) {
+      setNotice('هذا الطلب مصنف للمراجعة. راجع بياناته واضغط «تمت مراجعة الطلب» قبل تأكيده.');
+      return;
+    }
     if (!canTransitionOrderStatus(order.status, status)) {
       setNotice('تغيير الحالة غير مسموح. اتبع التسلسل: قيد الانتظار ← مؤكد ← تم الشحن ← تم التسليم، ويمكن إلغاء الطلب قبل الشحن.');
       return;
