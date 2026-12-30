@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupSimilarQuestions, normalizeQuestionForGrouping } from '../src/knowledgeGrouping.js';
+import { cleanLearningQuestion, groupSimilarQuestions, normalizeQuestionForGrouping } from '../src/knowledgeGrouping.js';
 
 test('normalizes Arabic spelling variants and punctuation',()=>{
   assert.equal(normalizeQuestionForGrouping('إمتى توصل السلعة؟'),'امتي توصل السلعه');
@@ -39,4 +39,9 @@ test('groups exact duplicates even if they have few tokens',()=>{
   const groups=groupSimilarQuestions(rows);
   assert.equal(groups.length,1);
   assert.equal(groups[0].items.length,2);
+});
+
+test('removes the internal handoff prefix before grouping customer questions',()=>{
+  assert.equal(cleanLearningQuestion('سؤال لم يفهمه المساعد (مراجعة المعرفة): وقتاش توصل السلعة؟'),'وقتاش توصل السلعة؟');
+  assert.equal(cleanLearningQuestion('وقتاش توصل السلعة؟'),'وقتاش توصل السلعة؟');
 });
