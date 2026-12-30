@@ -716,3 +716,38 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .admin-shell-modern .admin-shortcuts>button{min-height:118px}
  .admin-shell-modern .admin-top-actions .secondary-button{font-size:9px}
 }
+
+
+/* Matching Elbaraka marketplace login identity */
+.admin-login{
+  background:
+    radial-gradient(circle at 88% 12%,#ffe9a6 0,transparent 27%),
+    radial-gradient(circle at 8% 88%,#ffe5e9 0,transparent 28%),
+    #f5f5f7;
+}
+.admin-login-card{
+  border:1px solid #ececef;
+  border-radius:20px;
+  box-shadow:0 16px 45px #1717170c;
+}
+.admin-login-card .eyebrow{color:#e51e38;font-weight:800;letter-spacing:.08em}
+.admin-login-card h1{color:#1d1e23}
+.admin-login-card p{color:#777b85}
+.admin-login-card input{
+  border-color:#e5e5e9;
+  border-radius:11px;
+  background:#fff;
+}
+.admin-login-card input:focus{
+  border-color:#f28a98;
+  box-shadow:0 0 0 3px #f5223b16;
+}
+.admin-login-card .primary-button{
+  background:#f5223b;
+  border-color:#f5223b;
+  color:#fff;
+  box-shadow:0 6px 16px #f5223b25;
+}
+.admin-login-card .primary-button:hover{background:#d91832}
+.admin-login-card .back-link{color:#777b85}
+.admin-login-card a.back-link{color:#e51e38;font-weight:700}
