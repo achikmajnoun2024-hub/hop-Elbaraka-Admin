@@ -272,6 +272,7 @@ export default function Admin() {
       const profileUpdate=approved?{status:'active',subscription_status:'active',subscription_expires_at:expiry}:{status:'rejected',subscription_status:'rejected'};
       const {error:profileError}=await supabase!.from('seller_profiles').update(profileUpdate).eq('user_id',request.seller_id);
       if(profileError)throw profileError;
+      await supabase!.storage.from('seller-private-documents').remove(approved?[request.identity_path]:[request.identity_path,request.proof_path]);
       setNotice(approved?'تمت الموافقة وتفعيل المتجر والاشتراك.':'تم رفض الطلب.');
       await loadSellerRequests();
     }catch(e:any){setNotice('تعذر مراجعة الطلب: '+(e?.message||'حاول مجدداً'));}
@@ -1050,7 +1051,7 @@ export default function Admin() {
           <div className="seller-admin-list">{sellerRequests.map(r=><article className="seller-admin-request" key={r.id}>
             <div className="seller-admin-request-head"><div><strong>{r.seller_profiles?.store_name||'متجر دون اسم'}</strong><small>{r.seller_profiles?.contact_phone||'—'} · {new Date(r.created_at).toLocaleString('ar-DZ')}</small></div><span>{r.status==='pending'?'قيد المراجعة':r.status==='approved'?'مقبول':'مرفوض'}</span></div>
             <p>طريقة الدفع: CCP {r.payment_reference?'· المرجع: '+r.payment_reference:''}</p>
-            <div className="seller-admin-docs"><button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.proof_path)}>فتح إثبات الدفع</button><button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.identity_path)}>فتح بطاقة الهوية</button></div>
+            <div className="seller-admin-docs"><button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.proof_path)}>فتح إثبات الدفع</button>{r.status==='pending'&&<button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.identity_path)}>فتح بطاقة الهوية</button>}</div>
             {r.admin_note&&<p>ملاحظة الإدارة: {r.admin_note}</p>}
             {r.status==='pending'&&<div className="seller-admin-actions"><button type="button" className="primary-button" disabled={sellerBusy} onClick={()=>void reviewSellerRequest(r,true)}>موافقة وتفعيل</button><button type="button" className="delete-product-button" disabled={sellerBusy} onClick={()=>void reviewSellerRequest(r,false)}>رفض الطلب</button></div>}
           </article>)}{!sellerRequests.length&&<p className="state">لا توجد طلبات اشتراك حالياً.</p>}</div>
