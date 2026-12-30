@@ -297,7 +297,7 @@ export default function Admin() {
     const {data:seller,error:sellerError}=await supabase!.from('seller_profiles')
       .select('status,subscription_status,subscription_expires_at').eq('user_id',product.seller_id).maybeSingle();
     if(sellerError||!seller||seller.status!=='active'||seller.subscription_status!=='active'||
-       (seller.subscription_expires_at&&new Date(seller.subscription_expires_at).getTime()<=Date.now())){
+       (!seller.subscription_expires_at||new Date(seller.subscription_expires_at).getTime()<=Date.now())){
       setSellerBusy(false);
       setNotice('لا يمكن نشر المنتج لأن متجر البائع موقوف أو اشتراكه غير نشط.');
       return;
