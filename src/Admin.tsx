@@ -105,6 +105,7 @@ export default function Admin() {
   const [productStep, setProductStep] = useState(0);
   const [productTypeChosen, setProductTypeChosen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [productOrderFilter, setProductOrderFilter] = useState('all');
   const [productKindFilter, setProductKindFilter] = useState<'all'|'own'|'affiliate'>('all');
   const [affiliateClickCounts, setAffiliateClickCounts] = useState<Record<string,number>>({});
@@ -611,6 +612,7 @@ export default function Admin() {
         return;
       }
       if (selectedOrderId === order.id) setSelectedOrderId(null);
+      if (selectedProductId && order.product_id === selectedProductId) { /* the refreshed product order list will no longer include this order */ }
       setNotice('تم حذف الطلب نهائياً، وتحديث المخزون حسب حالته السابقة.');
       await loadOrders();
       await loadProducts();
@@ -662,6 +664,8 @@ export default function Admin() {
   Object.values(orderGroups).forEach(group=>group.orders.sort((a,b)=>Number(b.order_number)-Number(a.order_number)));
   const sortedOrderGroups=Object.entries(orderGroups).sort(([,a],[,b])=>Number(b.orders[0]?.order_number??0)-Number(a.orders[0]?.order_number??0));
   const selectedOrder = orders.find(order=>order.id===selectedOrderId)??null;
+  const selectedProduct = products.find(product=>product.id===selectedProductId)??null;
+  const selectedProductOrders = selectedProductId ? orders.filter(order=>order.product_id===selectedProductId).sort((a,b)=>b.order_number-a.order_number) : [];
   const messageTerm = normalizeSearch(messageSearch);
   const learningMessages = customerMessages.filter(m=>m.intent==='assistant_handoff');
   const learningGroups = groupSimilarQuestions(learningMessages.map(m=>({
@@ -712,12 +716,24 @@ export default function Admin() {
           </form>
         </section>}
         <div className="product-type-tabs"><button type="button" className={productKindFilter==='all'?'active':''} onClick={()=>setProductKindFilter('all')}>الكل</button><button type="button" className={productKindFilter==='own'?'active':''} onClick={()=>setProductKindFilter('own')}>منتجاتي</button><button type="button" className={productKindFilter==='affiliate'?'active':''} onClick={()=>setProductKindFilter('affiliate')}>Affiliate</button></div><div className="admin-list-heading"><h2 className="subheading">قائمة المنتجات <span className="admin-result-count">{visibleProducts.length} / {products.length}</span></h2><input className="admin-search" type="search" value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="ابحث باسم المنتج أو رابطه..." aria-label="البحث في المنتجات"/><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadProducts()}>تحديث القائمة</button></div>
-        <div className="admin-product-grid">{visibleProducts.map(p=><article className="admin-product-card" key={p.id}>
+        {selectedProductId && <section className="product-orders-view">
+          <div className="wizard-heading"><div><span className="eyebrow">إدارة طلبات المنتج</span><h2>{selectedProduct?.name_ar ?? 'منتج محذوف'}</h2><p className="panel-subtitle">{selectedProductOrders.length} طلب مرتبط بهذا المنتج</p></div><button type="button" className="secondary-button" onClick={()=>setSelectedProductId(null)}>العودة إلى المنتجات</button></div>
+          <div className="product-orders-toolbar"><input className="admin-search" type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ابحث برقم الطلب أو اسم الزبون أو الهاتف..." aria-label="البحث في طلبات المنتج"/><select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="تصفية حالة طلبات المنتج"><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select><button type="button" className="secondary-button" onClick={()=>void loadOrders()}>تحديث الطلبات</button></div>
+          <div className="product-order-cards">{selectedProductOrders.filter(o=>{const term=normalizeSearch(orderSearch);return (filter==='all'||o.status===filter)&&(!term||[String(o.order_number),o.customer_name,o.customer_phone,o.wilaya,o.delivery_address].some(v=>normalizeSearch(v).includes(term)));}).map(o=><article className="product-order-card" key={o.id}>
+            <button type="button" className="product-order-open" onClick={()=>setSelectedOrderId(o.id)}><span className="product-order-number">#{o.order_number}</span><strong>{o.customer_name}</strong><span>{new Date(o.created_at).toLocaleString('ar-DZ')}</span><b className={`order-status status-${o.status}`}>{statusNames[o.status]}</b><small>عرض التفاصيل ←</small></button>
+            <div className="product-order-actions"><span>{o.quantity} قطعة · {formatPrice(o.unit_price_dzd*o.quantity)}</span><button type="button" className="delete-product-button" disabled={updatingOrderId!==null} onClick={()=>void deleteOrder(o)}>حذف الطلب</button></div>
+          </article>)}
+          {!selectedProductOrders.length&&<p className="state">لا توجد طلبات مسجلة لهذا المنتج حتى الآن.</p>}
+          {selectedProductOrders.length>0&&!selectedProductOrders.some(o=>(filter==='all'||o.status===filter)&&(!normalizeSearch(orderSearch)||[String(o.order_number),o.customer_name,o.customer_phone,o.wilaya,o.delivery_address].some(v=>normalizeSearch(v).includes(normalizeSearch(orderSearch)))))&&<p className="state">لا توجد طلبات تطابق البحث أو الحالة المحددة.</p>}
+          </div>
+        </section>}
+        <div className="admin-product-grid">{visibleProducts.map(p=><article className="admin-product-card" key={p.id} role="button" tabIndex={0} aria-label={`عرض طلبات المنتج ${p.name_ar}`} onClick={()=>setSelectedProductId(p.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedProductId(p.id);}}}>
           <div className="admin-product-card-media">{p.image_urls?.[0]?<img src={p.image_urls[0]} alt={p.name_ar} loading="lazy"/>:<span>ب</span>}</div>
           <div className="admin-product-card-main">
             <div className="admin-product-card-title"><div><h3>{p.name_ar}</h3><small>{p.slug}</small></div><span className={'kind-pill '+((p.product_type??'own')==='affiliate'?'affiliate':'own')}>{p.product_type==='affiliate'?'Affiliate':'منتجي'}</span></div>
             <div className="admin-product-card-meta"><span><small>السعر</small><strong>{p.price_dzd?formatPrice(p.price_dzd):'—'}</strong></span><span><small>{p.product_type==='affiliate'?'نقرات الإحالة':'المخزون'}</small><strong>{p.product_type==='affiliate'?(affiliateClickCounts[p.id]??0):p.stock_quantity}</strong></span><span><small>الصنف</small><strong>{categories.find(c=>c.id===p.category_id)?.name_ar??'غير مصنف'}</strong></span><span><small>الحالة</small><strong className={p.is_published?'published-label':'draft-label'}>{p.auto_hidden_for_stock?'مخفي آلياً':p.is_published?'منشور':'مخفي يدوياً'}</strong></span></div>
-            <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button><button type="button" className="edit-product-button" onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" onClick={()=>void deleteProduct(p)}>حذف</button></div>
+            <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={e=>{e.stopPropagation();void copyProductLink(p);}}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button><button type="button" className="edit-product-button" onClick={e=>{e.stopPropagation();startEdit(p);}}>تعديل</button><button type="button" className="delete-product-button" onClick={e=>{e.stopPropagation();void deleteProduct(p);}}>حذف نهائي</button></div>
+            <div className="product-card-hint">اضغط على البطاقة لعرض جميع الطلبات المرتبطة بها ←</div>
           </div>
         </article>)}{!visibleProducts.length&&<p className="state">{products.length?'لا توجد منتجات تطابق البحث.':'لا توجد منتجات بعد.'}</p>}</div>
         <section className="inventory-settings"><h3>إعدادات المخزون والأصناف</h3><div className="inventory-setting-row"><label>مدة السماح بعد نفاد المخزون (بالساعات)<input type="number" min="1" max="720" value={stockGraceHours} onChange={e=>setStockGraceHours(Number(e.target.value))}/></label><button type="button" className="secondary-button" disabled={savingStockSettings} onClick={()=>void saveStockGrace()}>{savingStockSettings?'جارٍ الحفظ...':'حفظ المدة'}</button></div><p className="panel-subtitle">بعد انتهاء المدة يخفي النظام المنتج تلقائياً. عند إعادة توفير المخزون يعود المنتج للظهور إذا كان منشوراً قبل نفاده.</p><div className="inventory-setting-row"><label>إضافة صنف جديد<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="اسم الصنف"/></label><button type="button" className="secondary-button" onClick={()=>void addCategory()}>إضافة الصنف</button></div><div className="category-admin-list">{categories.map(c=><div key={c.id}><strong>{c.name_ar}</strong><button type="button" className="secondary-button" onClick={()=>void toggleCategory(c)}>{c.is_active?'إيقاف':'تفعيل'}</button></div>)}</div></section>
