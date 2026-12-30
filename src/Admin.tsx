@@ -412,6 +412,7 @@ export default function Admin() {
   }, [authorized, tab]);
 
   function startEdit(product: Product) {
+    if (busy) return;
     setEditing(product.id);
     setProductTypeChosen(true);
     setProductWizardOpen(true);
@@ -792,7 +793,7 @@ export default function Admin() {
               <span className="product-card-hint">عرض جميع الطلبات المرتبطة بهذا المنتج ←</span>
             </span>
           </button>
-          <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button><button type="button" className="edit-product-button" onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" onClick={()=>void deleteProduct(p)}>حذف نهائي</button></div>
+          <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button><button type="button" className="edit-product-button" disabled={busy} onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" disabled={busy} onClick={()=>void deleteProduct(p)}>حذف نهائي</button></div>
         </article>)}{!visibleProducts.length&&<p className="state">{products.length?'لا توجد منتجات تطابق البحث.':'لا توجد منتجات بعد.'}</p>}</div>}
         <section className="inventory-settings"><h3>إعدادات المخزون والأصناف</h3><div className="inventory-setting-row"><label>مدة السماح بعد نفاد المخزون (بالساعات)<input type="number" min="1" max="720" value={stockGraceHours} onChange={e=>setStockGraceHours(Number(e.target.value))}/></label><button type="button" className="secondary-button" disabled={savingStockSettings} onClick={()=>void saveStockGrace()}>{savingStockSettings?'جارٍ الحفظ...':'حفظ المدة'}</button></div><p className="panel-subtitle">بعد انتهاء المدة يخفي النظام المنتج تلقائياً. عند إعادة توفير المخزون يعود المنتج للظهور إذا كان منشوراً قبل نفاده.</p><div className="inventory-setting-row"><label>إضافة صنف جديد<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="اسم الصنف"/></label><button type="button" className="secondary-button" onClick={()=>void addCategory()}>إضافة الصنف</button></div><div className="category-admin-list">{categories.map(c=><div key={c.id}><strong>{c.name_ar}</strong><button type="button" className="secondary-button" onClick={()=>void toggleCategory(c)}>{c.is_active?'إيقاف':'تفعيل'}</button></div>)}</div></section>
       </section> : tab==='orders' ? <section className="admin-panel">
