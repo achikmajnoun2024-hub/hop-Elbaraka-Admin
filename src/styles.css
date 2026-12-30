@@ -492,3 +492,227 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .review-pending{color:#9a5b08!important;font-weight:800}
 .review-complete{color:#16804a!important;font-weight:800}
 .order-risk-panel .secondary-button{justify-self:start}
+
+
+/* ELBARAKA ADMIN — marketplace-matched visual system */
+.admin-shell-modern{
+  --admin-accent:#f5223b;
+  --admin-accent-dark:#d91832;
+  --admin-ink:#191a1d;
+  --admin-muted:#747984;
+  --admin-line:#e9e9ec;
+  background:#f5f5f7;
+  color:var(--admin-ink);
+}
+.admin-shell-modern .admin-top{
+  background:#fff;
+  border-bottom:1px solid #ededf0;
+  box-shadow:0 3px 14px #11111108;
+}
+.admin-shell-modern .admin-top .brand{color:#191a1d}
+.admin-shell-modern .admin-top .brand small{color:#858994}
+.admin-shell-modern .admin-top .brand-mark{
+  background:var(--admin-accent);
+  color:#fff;
+  box-shadow:0 4px 12px #f5223b2b;
+}
+.admin-shell-modern .admin-top-actions .secondary-button{
+  background:#fff;
+  border:1px solid #e6e6e9;
+  color:#3e424a;
+  backdrop-filter:none;
+}
+.admin-shell-modern .admin-top-actions .secondary-button:hover{background:#fff3f4;border-color:#ffc6cd;color:var(--admin-accent-dark)}
+.admin-shell-modern .admin-sidebar{
+  background:#fff;
+  border-left:1px solid #ececef;
+}
+.admin-shell-modern .admin-sidebar-label{color:#a1a4ac}
+.admin-shell-modern .admin-sidebar>button{color:#626671}
+.admin-shell-modern .admin-sidebar>button>span{background:#f4f4f6;color:#686d77}
+.admin-shell-modern .admin-sidebar>button:hover{background:#fff4f5;color:var(--admin-accent-dark)}
+.admin-shell-modern .admin-sidebar>button.active{background:#fff0f2;color:var(--admin-accent-dark)}
+.admin-shell-modern .admin-sidebar>button.active>span{background:#ffe0e5;color:var(--admin-accent-dark)}
+.admin-shell-modern .sidebar-count{background:var(--admin-accent);color:#fff}
+.admin-shell-modern .admin-sidebar-footer{border-top-color:#eeeef0;color:#9a9da5}
+.admin-shell-modern .sidebar-status-dot{background:#35a56c;box-shadow:0 0 0 4px #e9f7ef}
+.admin-shell-modern .admin-title{border-bottom-color:#e7e7eb}
+.admin-shell-modern .admin-title h1{color:#191a1d}
+.admin-shell-modern .admin-title>div:after{width:48px;background:var(--admin-accent)}
+.admin-shell-modern .admin-title .eyebrow{color:#9699a2}
+.admin-shell-modern .admin-panel,
+.admin-shell-modern .product-orders-view{
+  border:1px solid #e9e9ec;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 4px 18px #16161607;
+}
+.admin-shell-modern .admin-panel h2,
+.admin-shell-modern .admin-home-heading h2{color:#202126}
+.admin-shell-modern .admin-home .admin-stats>div{
+  background:#fff;
+  border:1px solid #ebebee;
+  border-radius:14px;
+  box-shadow:0 4px 14px #11111106;
+}
+.admin-shell-modern .admin-home .admin-stats>div:before{height:3px;background:var(--admin-accent)}
+.admin-shell-modern .admin-home .admin-stats span{color:#7b7f89}
+.admin-shell-modern .admin-home .admin-stats strong{color:#1d2026}
+.admin-shell-modern .admin-shortcuts>button{
+  background:#fff;
+  border:1px solid #e9e9ec;
+  border-radius:15px;
+  box-shadow:0 3px 12px #11111105;
+}
+.admin-shell-modern .admin-shortcuts>button:hover{border-color:#ffc3cb;box-shadow:0 9px 22px #f5223b12}
+.admin-shell-modern .admin-shortcuts>button>span{background:#fff0f2;color:var(--admin-accent)}
+.admin-shell-modern .admin-shortcuts>button strong{color:#22242a}
+.admin-shell-modern .admin-shortcuts>button small{color:#858994}
+.admin-shell-modern .admin-shortcuts>button b{color:var(--admin-accent-dark)}
+.admin-shell-modern .admin-product-card,
+.admin-shell-modern .product-order-card,
+.admin-shell-modern .customer-message-card,
+.admin-shell-modern .knowledge-entry,
+.admin-shell-modern .knowledge-question{
+  background:#fff;
+  border:1px solid #e9e9ec;
+  border-radius:14px;
+  box-shadow:0 3px 12px #11111105;
+}
+.admin-shell-modern .admin-product-card:hover,
+.admin-shell-modern .product-order-card:hover{border-color:#ffc3cb;box-shadow:0 8px 20px #f5223b10}
+.admin-shell-modern .admin-product-card-open .admin-product-card-title strong,
+.admin-shell-modern .product-order-open strong{color:#22242a}
+.admin-shell-modern .admin-product-card-media{background:#f7f7f8;border-color:#ededf0}
+.admin-shell-modern .admin-product-card-meta>span{background:#f7f7f8}
+.admin-shell-modern .admin-product-card-meta strong{color:#343740}
+.admin-shell-modern .product-card-hint{color:var(--admin-accent-dark);border-top-color:#eeeef0}
+.admin-shell-modern .admin-product-card>.admin-product-card-actions button{
+  border-radius:9px;
+}
+.admin-shell-modern .primary-button,
+.admin-shell-modern .wizard-actions .primary-button{
+  background:var(--admin-accent);
+  border:1px solid var(--admin-accent);
+  color:#fff;
+  box-shadow:0 5px 13px #f5223b25;
+}
+.admin-shell-modern .primary-button:hover,
+.admin-shell-modern .wizard-actions .primary-button:hover{background:var(--admin-accent-dark);border-color:var(--admin-accent-dark)}
+.admin-shell-modern .secondary-button{
+  border-color:#e5e5e9;
+  background:#fff;
+  color:#454953;
+}
+.admin-shell-modern .secondary-button:hover{background:#f7f7f8;border-color:#d6d6dc}
+.admin-shell-modern .danger-text,
+.admin-shell-modern .delete-product-button{border-radius:9px}
+.admin-shell-modern .admin-search,
+.admin-shell-modern .product-orders-toolbar select,
+.admin-shell-modern .orders-heading select,
+.admin-shell-modern .order-card-foot select{
+  border-color:#e4e4e8;
+  border-radius:10px;
+  background:#fff;
+  color:#252830;
+}
+.admin-shell-modern .admin-search:focus,
+.admin-shell-modern .admin-product-form input:focus,
+.admin-shell-modern .admin-product-form textarea:focus,
+.admin-shell-modern .admin-product-form select:focus,
+.admin-shell-modern .wizard-form input:focus,
+.admin-shell-modern .wizard-form textarea:focus,
+.admin-shell-modern .wizard-form select:focus{
+  border-color:#f48a98;
+  box-shadow:0 0 0 3px #f5223b16;
+}
+.admin-shell-modern .admin-result-count{background:#fff0f2;color:var(--admin-accent-dark)}
+.admin-shell-modern .product-type-tabs button.active{background:var(--admin-accent);border-color:var(--admin-accent);box-shadow:0 4px 11px #f5223b20}
+.admin-shell-modern .product-wizard{
+  background:#fff;
+  border-color:#e9e9ec;
+  border-radius:16px;
+  box-shadow:0 5px 20px #11111108;
+}
+.admin-shell-modern .product-wizard:before{background:var(--admin-accent)}
+.admin-shell-modern .wizard-heading h2{color:#202126}
+.admin-shell-modern .wizard-progress button.active{background:#fff1f3;color:var(--admin-accent-dark);border-color:var(--admin-accent)}
+.admin-shell-modern .wizard-progress button.active span,
+.admin-shell-modern .wizard-progress button.done span{background:var(--admin-accent);color:#fff}
+.admin-shell-modern .wizard-progress button.done{border-color:#ffc1ca;color:var(--admin-accent-dark)}
+.admin-shell-modern .product-kind-choices button{background:#fff;border-color:#e8e8ec}
+.admin-shell-modern .product-kind-choices button.chosen{border-color:#f48a98;background:#fff7f8;box-shadow:0 0 0 3px #f5223b12}
+.admin-shell-modern .product-kind-choices .kind-icon{background:#fff0f2;color:var(--admin-accent)}
+.admin-shell-modern .product-kind-choices b{color:var(--admin-accent-dark)}
+.admin-shell-modern .wizard-hint,
+.admin-shell-modern .wizard-empty,
+.admin-shell-modern .customer-message-body{background:#f7f7f8;color:#656a75}
+.admin-shell-modern .upload-picker{background:var(--admin-accent);color:#fff!important}
+.admin-shell-modern .wizard-review{border-color:#e9e9ec;border-radius:12px}
+.admin-shell-modern .wizard-review>div{border-top-color:#ededf0}
+.admin-shell-modern .order-card,
+.admin-shell-modern .order-product-group,
+.admin-shell-modern .order-summary{background:#fff;border-color:#e9e9ec;box-shadow:none}
+.admin-shell-modern .order-card:hover,
+.admin-shell-modern .order-summary:hover{border-color:#ffc3cb;background:#fffafa}
+.admin-shell-modern .order-data b{color:#24262c}
+.admin-shell-modern .order-data a,
+.admin-shell-modern .summary-open{color:var(--admin-accent-dark)}
+.admin-shell-modern .order-card-foot strong{color:#343740}
+.admin-shell-modern .order-risk-panel{background:#fff9ed;border-color:#f0d69d}
+.admin-shell-modern .knowledge-section,
+.admin-shell-modern .analytics-section{border-color:#e9e9ec;border-radius:14px;background:#fff}
+.admin-shell-modern .knowledge-intro h2,
+.admin-shell-modern .analytics-section h3{color:#202126}
+.admin-shell-modern .knowledge-question,
+.admin-shell-modern .knowledge-entry{background:#fff;border-color:#e9e9ec}
+.admin-shell-modern .knowledge-live{background:#e9f8ef;color:#21834c}
+.admin-shell-modern .knowledge-draft{background:#f3f3f5;color:#777b84}
+.admin-shell-modern .analytics-grid>article{background:#fff;border-color:#e9e9ec;border-radius:13px}
+.admin-shell-modern .analytics-grid strong{color:#202126}
+.admin-shell-modern .analytics-insights article{background:#fff6f7;border-color:#ffe0e4}
+.admin-shell-modern .analytics-insights strong{color:#a91e32}
+.admin-shell-modern .analytics-list>div{border-bottom-color:#ededf0}
+.admin-shell-modern .analytics-list span{color:#606570}
+.admin-shell-modern .analytics-list strong{color:#252830}
+.admin-shell-modern .admin-notice{border-color:#f1d6a8;background:#fff9ed;color:#795b2b}
+.admin-shell-modern .order-status{border-radius:20px}
+.admin-shell-modern .status-pending{background:#fff5dc;color:#9a680b}
+.admin-shell-modern .status-confirmed{background:#eaf4ff;color:#2767a8}
+.admin-shell-modern .status-shipped{background:#f0eaff;color:#7046a7}
+.admin-shell-modern .status-delivered{background:#e9f8ef;color:#21834c}
+.admin-shell-modern .status-cancelled{background:#fff0f2;color:#c51f38}
+.admin-shell-modern .admin-sidebar>button:focus-visible,
+.admin-shell-modern button:focus-visible,
+.admin-shell-modern a:focus-visible{outline:3px solid #f5223b55;outline-offset:2px}
+@media(max-width:700px){
+ .admin-shell-modern .admin-top{background:#fff}
+ .admin-shell-modern .admin-sidebar{
+   background:#fff;
+   border-bottom:1px solid #e9e9ec;
+   box-shadow:0 4px 12px #11111108;
+ }
+ .admin-shell-modern .admin-sidebar>button.active{background:#fff0f2;color:var(--admin-accent-dark)}
+ .admin-shell-modern .admin-sidebar>button.active>span{background:#ffe0e5;color:var(--admin-accent-dark)}
+ .admin-shell-modern .admin-wrap{padding-top:17px}
+ .admin-shell-modern .admin-title{padding-bottom:13px}
+ .admin-shell-modern .admin-home .admin-stats>div{padding:13px 11px}
+ .admin-shell-modern .admin-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .admin-shell-modern .admin-shortcuts>button{min-height:142px;padding:13px}
+ .admin-shell-modern .admin-shortcuts>button>span{width:34px;height:34px;margin-bottom:9px}
+ .admin-shell-modern .admin-shortcuts>button strong{font-size:12px}
+ .admin-shell-modern .admin-shortcuts>button small{font-size:10px}
+ .admin-shell-modern .admin-panel{padding:13px}
+ .admin-shell-modern .admin-list-heading{gap:8px}
+ .admin-shell-modern .admin-product-card{border-radius:12px}
+ .admin-shell-modern .admin-product-card-open{padding:10px 10px 0}
+ .admin-shell-modern .admin-product-card>.admin-product-card-actions{padding:0 10px 10px}
+ .admin-shell-modern .order-card{padding:13px}
+ .admin-shell-modern .analytics-grid{gap:8px}
+ .admin-shell-modern .analytics-grid>article{padding:13px}
+}
+@media(max-width:360px){
+ .admin-shell-modern .admin-shortcuts{grid-template-columns:1fr}
+ .admin-shell-modern .admin-shortcuts>button{min-height:118px}
+ .admin-shell-modern .admin-top-actions .secondary-button{font-size:9px}
+}
