@@ -294,8 +294,7 @@ export default function Admin() {
     try {
       const productRows: Product[] = [];
       for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase!.from('products').select('*')
-          .order('created_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + 499);
+        const { data, error } = await supabase!.rpc('admin_get_products',{p_offset:offset,p_limit:500});
         if (error) {
           setNotice('تعذر تحميل المنتجات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
           return;
