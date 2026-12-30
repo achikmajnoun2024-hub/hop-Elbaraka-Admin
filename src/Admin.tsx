@@ -246,7 +246,7 @@ export default function Admin() {
 
   async function loadSellerRequests() {
     const [r,settings,profiles]=await Promise.all([
-      supabase!.from('seller_subscription_requests').select('id,seller_id,payment_method,payment_reference,proof_path,identity_path,status,admin_note,created_at,seller_profiles(store_name,contact_phone)').order('created_at',{ascending:false}),
+      supabase!.from('seller_subscription_requests').select('id,seller_id,payment_method,payment_reference,proof_path,identity_path,status,admin_note,created_at,seller_profiles(store_name,contact_phone,status)').order('created_at',{ascending:false}),
       supabase!.from('marketplace_settings').select('*').eq('id',true).maybeSingle(),
       supabase!.from('seller_profiles').select('user_id,store_name,contact_phone,status,subscription_status,subscription_expires_at,created_at').order('created_at',{ascending:false})
     ]);
@@ -284,7 +284,7 @@ export default function Admin() {
       const {error:cleanupError}=await supabase!.storage.from('seller-private-documents').remove(approved?[request.identity_path]:[request.identity_path,request.proof_path]);
       setNotice(cleanupError
         ? (approved?'تم تفعيل الاشتراك، لكن تعذر حذف صورة الهوية تلقائياً. احذفها من الوثائق الخاصة بعد التحقق.':'تم رفض الطلب، لكن تعذر حذف إحدى الوثائق الخاصة تلقائياً.')
-        : (approved?'تمت الموافقة وتفعيل المتجر والاشتراك، وحُذفت صورة الهوية.':'تم رفض الطلب وحُذفت الوثائق الخاصة.'));
+        : (approved?(request.seller_profiles?.status==='suspended'?'تم تجديد الاشتراك، لكن المتجر ما زال موقوفاً بقرار الإدارة.':'تمت الموافقة وتفعيل المتجر والاشتراك، وحُذفت صورة الهوية.'):'تم رفض الطلب وحُذفت الوثائق الخاصة.'));
       await loadSellerRequests();
     }catch(e:any){setNotice('تعذر مراجعة الطلب: '+(e?.message||'حاول مجدداً'));}
     finally{setSellerBusy(false);}
