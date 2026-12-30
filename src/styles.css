@@ -771,3 +771,32 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .supplier-tracking-state{display:inline-flex;padding:5px 10px;border-radius:999px;background:#e8eee9;color:#315344;font-size:12px;font-weight:700}
 .supplier-tracking-issue{background:#fff0e8;color:#a34a20}
 .supplier-tracking-supplier_delivered{background:#e5f4e9;color:#17613a}
+
+
+/* Simple mobile-first admin navigation */
+.admin-shell-modern .admin-sidebar-simple .admin-sidebar-label{font-size:11px;color:#8a938d}
+.admin-shell-modern .admin-sidebar-simple>button{min-height:49px;font-size:13px}
+.admin-shell-modern .admin-sidebar-simple>button.active{font-weight:800}
+.admin-shell-modern .admin-sidebar-simple .admin-sidebar-footer{line-height:1.7}
+@media(max-width:700px){
+  .admin-shell-modern .admin-layout{display:flex;flex-direction:column;min-height:calc(100svh - 58px)}
+  .admin-shell-modern .admin-sidebar-simple{
+    position:sticky;top:58px;z-index:35;
+    display:flex;flex-direction:row;align-items:center;gap:7px;
+    width:100%;height:auto;min-height:0;padding:9px 10px;
+    overflow-x:auto;overflow-y:hidden;white-space:nowrap;
+    border-left:0;border-bottom:1px solid #e5ebe4;
+    scrollbar-width:thin;
+  }
+  .admin-shell-modern .admin-sidebar-simple .admin-sidebar-label,
+  .admin-shell-modern .admin-sidebar-simple .admin-sidebar-footer{display:none}
+  .admin-shell-modern .admin-sidebar-simple>button{
+    flex:0 0 auto;width:auto;min-height:40px;padding:8px 11px;
+    gap:7px;border:1px solid #edf0ed;border-radius:10px;
+    font-size:12px;
+  }
+  .admin-shell-modern .admin-sidebar-simple>button>span{width:22px;height:22px;font-size:14px}
+  .admin-shell-modern .admin-wrap{padding:16px 11px 42px}
+  .admin-shell-modern .admin-title{margin-bottom:14px;padding-bottom:12px}
+  .admin-shell-modern .admin-title p{font-size:12px;line-height:1.7}
+}
