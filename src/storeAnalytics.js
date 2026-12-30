@@ -19,14 +19,40 @@ export function buildStoreAnalytics({orders=[], products=[], messages=[], affili
   const delivered = recentOrders.filter(order => order.status === 'delivered');
   const cancelled = recentOrders.filter(order => order.status === 'cancelled');
   const pending = recentOrders.filter(order => order.status === 'pending');
-  const revenue = delivered.reduce((sum, order) => sum + money(order.unit_price_dzd) * Math.max(0, money(order.quantity)), 0);
+  const productRevenue = order => money(order.unit_price_dzd) * Math.max(0, money(order.quantity));
+  const revenue = delivered.reduce((sum, order) => sum + productRevenue(order), 0);
+
+  // Keep source ledgers separate. Only supplier orders currently have a verified
+  // cost/margin snapshot; do not infer own-product costs or seller commissions.
+  const sourceRows = [
+    {key:'own',label:'منتجات البركة'},
+    {key:'supplier',label:'منتجات المورد'},
+    {key:'seller',label:'منتجات البائعين'}
+  ];
+  const salesBySource = sourceRows.map(source => {
+    const rows = delivered.filter(order => source.key === 'supplier'
+      ? Boolean(order.supplier_fulfilled)
+      : source.key === 'seller'
+        ? Boolean(order.seller_id) && !order.supplier_fulfilled
+        : !order.supplier_fulfilled && !order.seller_id);
+    return {
+      ...source,
+      orderCount: rows.length,
+      units: rows.reduce((sum, order) => sum + Math.max(0,money(order.quantity)),0),
+      productRevenue: rows.reduce((sum, order) => sum + productRevenue(order),0),
+      deliveryFees: rows.reduce((sum, order) => sum + money(order.delivery_fee_dzd),0),
+      collectedTotal: rows.reduce((sum, order) => sum + money(order.total_price_dzd),0),
+      supplierCost: source.key === 'supplier' ? rows.reduce((sum, order) => sum + money(order.supplier_cost_dzd) * Math.max(0,money(order.quantity)),0) : null,
+      recordedMargin: source.key === 'supplier' ? rows.reduce((sum, order) => sum + money(order.supplier_margin_dzd) * Math.max(0,money(order.quantity)),0) : null
+    };
+  });
   const productMap = new Map(products.map(product => [product.id, product.name_ar]));
   const productTotals = new Map();
   for (const order of delivered) {
     const key = order.product_id || 'unknown';
     const current = productTotals.get(key) || {product_id:key,name:productMap.get(key) || order.products?.name_ar || 'منتج غير معروف',quantity:0,revenue:0};
     current.quantity += Math.max(0,money(order.quantity));
-    current.revenue += money(order.unit_price_dzd) * Math.max(0,money(order.quantity));
+    current.revenue += productRevenue(order);
     productTotals.set(key,current);
   }
   const topProducts = [...productTotals.values()].sort((a,b)=>b.quantity-a.quantity || b.revenue-a.revenue).slice(0,5);
@@ -49,7 +75,8 @@ export function buildStoreAnalytics({orders=[], products=[], messages=[], affili
   return {
     periodDays:30, orderCount:recentOrders.length, deliveredCount:delivered.length,
     cancelledCount:cancelled.length, pendingCount:pending.length, cancellationRate,
-    deliveredRevenue:revenue, messageCount:recentMessages.length,
+    deliveredRevenue:revenue, salesBySource, deliveryFeesTotal: salesBySource.reduce((sum,row)=>sum+row.deliveryFees,0),
+    messageCount:recentMessages.length,
     handoffCount:recentMessages.filter(m=>m.intent==='assistant_handoff').length,
     topProducts, topIntents, topAffiliateClicks, lowStockProducts, insights
   };
