@@ -535,10 +535,9 @@ export default function Admin() {
   }
 
   useEffect(() => {
-    if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); void loadAssistantKnowledge(); }
+    if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); void loadAssistantKnowledge(); void loadSellerRequests(); }
   }, [authorized]);
-  useEffect(()=>{if(authorized&&tab==='sellers')void loadSellerRequests();},[authorized,tab]);
-  useEffect(()=>{if(!authorized||tab!=='sellers')return;const timer=window.setInterval(()=>{void loadSellerRequests();},30000);return()=>window.clearInterval(timer);},[authorized,tab]);
+  useEffect(()=>{if(!authorized||(tab!=='sellers'&&tab!=='home'))return;const timer=window.setInterval(()=>{void loadSellerRequests();},30000);return()=>window.clearInterval(timer);},[authorized,tab]);
 
   // Keep the orders inbox current while the administrator is viewing it.
   useEffect(() => {
@@ -1000,6 +999,8 @@ export default function Admin() {
         {notice && <p className="admin-notice">{notice}</p>}
         {tab==='home' ? <section className="admin-home">
           <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
+          <div className="admin-home-heading"><div><h2>مركز متابعة البائعين</h2><p>أهم المهام التي تحتاج إلى مراجعتك، وتتحدث تلقائياً أثناء فتح لوحة الإدارة.</p></div><button type="button" className="secondary-button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}>فتح إدارة البائعين</button></div>
+          <div className="admin-stats seller-home-stats"><div><span>اشتراكات تنتظر المراجعة</span><strong>{sellerRequests.filter(r=>r.status==='pending').length}</strong></div><div><span>منتجات بائعين تنتظر النشر</span><strong>{products.filter(p=>Boolean(p.seller_id)&&!p.is_published).length}</strong></div><div><span>متاجر باشتراك نشط</span><strong>{sellerProfiles.filter(p=>p.status==='active'&&p.subscription_status==='active'&&p.subscription_expires_at&&new Date(p.subscription_expires_at).getTime()>Date.now()).length}</strong></div><div><span>متاجر موقوفة</span><strong>{sellerProfiles.filter(p=>p.status==='suspended').length}</strong></div></div>
           <div className="admin-home-heading"><div><h2>الوصول السريع</h2><p>اختر القسم الذي تريد العمل فيه.</p></div></div>
           <div className="admin-shortcuts">
             <button type="button" onClick={()=>setTab('products')}><span>▦</span><strong>إدارة المنتجات</strong><small>إضافة وتعديل المنتجات ومتابعة مخزونها</small><b>فتح القسم ←</b></button>
@@ -1007,6 +1008,7 @@ export default function Admin() {
             <button type="button" onClick={()=>{setTab('messages');void loadCustomerMessages();}}><span>✉</span><strong>رسائل الزبائن</strong><small>الرسائل التي تنتظر المتابعة</small><b>فتح القسم ←</b></button>
             <button type="button" onClick={()=>{setTab('knowledge');void loadAssistantKnowledge();}}><span>✧</span><strong>معرفة المساعد</strong><small>إدارة الأسئلة والإجابات المعتمدة</small><b>فتح القسم ←</b></button>
             <button type="button" onClick={()=>setTab('analytics')}><span>▥</span><strong>التحليلات</strong><small>مؤشرات الأداء وحركة المتجر</small><b>فتح القسم ←</b></button>
+            <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>♙</span><strong>البائعون والاشتراكات</strong><small>{sellerRequests.filter(r=>r.status==='pending').length} اشتراك ينتظر المراجعة · {products.filter(p=>Boolean(p.seller_id)&&!p.is_published).length} منتجاً ينتظر النشر</small><b>فتح مركز البائعين ←</b></button>
           </div>
         </section> : tab==='products' ? <section className="admin-panel">
         <div className="admin-list-heading"><div><h2 className="subheading">إدارة المنتجات</h2><p className="panel-subtitle">أضف المنتجات وعدّل بياناتها وروابط صفحاتها.</p></div><button type="button" className="primary-button" disabled={busy} onClick={()=>{resetDraft();setProductWizardOpen(true);setProductStep(0);}}>＋ إضافة منتج جديد</button></div>
