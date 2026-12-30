@@ -261,7 +261,7 @@ export default function Admin() {
       if (auxiliaryLoadWarnings.length) setNotice(auxiliaryLoadWarnings.join(' '));
       const clickRows: { product_id: string; created_at: string }[] = []
       for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase!.from('affiliate_clicks').select('product_id,created_at')
+        const { data, error } = await supabase!.from('affiliate_clicks').select('product_id,clicked_at')
           .range(offset, offset + 499);
         if (error) {
           setNotice('تم تحميل المنتجات، لكن تعذر تحديث إحصائيات روابط الشركاء.');
@@ -275,7 +275,7 @@ export default function Admin() {
       const recentSince = Date.now() - 30 * 24 * 60 * 60 * 1000;
       clickRows.forEach((row) => {
         counts[row.product_id] = (counts[row.product_id] ?? 0) + 1;
-        const createdAt = new Date(row.created_at).getTime();
+        const createdAt = new Date(row.clicked_at).getTime();
         if (Number.isFinite(createdAt) && createdAt >= recentSince && createdAt <= Date.now()) {
           recentCounts[row.product_id] = (recentCounts[row.product_id] ?? 0) + 1;
         }
