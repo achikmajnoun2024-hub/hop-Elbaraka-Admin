@@ -30,6 +30,7 @@ export type Product = {
   supplier_fulfilled?: boolean;
   supplier_cost_dzd?: number | null;
   supplier_margin_dzd?: number | null;
+  supplier_product_code?: string | null;
 };
 
 export const formatPrice = (price: number) =>
