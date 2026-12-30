@@ -4,7 +4,7 @@ import { supabase, formatPrice } from './lib/supabase';
 import { groupSimilarQuestions } from './knowledgeGrouping.js';
 import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
 import { buildStoreAnalytics } from './storeAnalytics.js';
-import { classifyProductCategory } from './categoryRules.js';
+import { classifyProductCategory, createCategorySlug } from './categoryRules.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -502,7 +502,7 @@ export default function Admin() {
 
   async function addCategory(){
     const name=categoryName.trim(); if(name.length<2){setNotice('اسم الصنف قصير جداً.');return;}
-    const slug=name.toLowerCase().normalize('NFKC').replace(/[^\\p{L}\\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,50)+'-'+Date.now().toString(36);
+    const slug=createCategorySlug(name);
     const {error}=await supabase!.from('categories').insert({name_ar:name,slug,sort_order:categories.length*10,is_active:true});
     setNotice(error?'تعذرت إضافة الصنف.':'تمت إضافة الصنف.'); if(!error){setCategoryName('');await loadProducts();}
   }
