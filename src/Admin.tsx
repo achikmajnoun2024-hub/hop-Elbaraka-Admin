@@ -17,7 +17,7 @@ type KnowledgeDraft = { title:string; category:string; question_patterns:string;
 const emptyKnowledge:KnowledgeDraft = { title:'', category:'general', question_patterns:'', answer:'', is_active:false };
 
 type Order = {
-  id: string; order_number: number; product_id: string | null; quantity: number;
+  id: string; seller_id?: string | null; order_number: number; product_id: string | null; quantity: number;
   unit_price_dzd: number; delivery_method: 'home'|'office'; delivery_fee_dzd: number; total_price_dzd: number; delivery_office_address: string | null; supplier_fulfilled: boolean; supplier_product_code: string | null; supplier_cost_dzd: number | null; supplier_margin_dzd: number | null; customer_name: string; customer_phone: string;
   wilaya: string; commune: string | null; delivery_address: string; customer_note: string | null;
   status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
@@ -110,6 +110,7 @@ export default function Admin() {
   const [notice, setNotice] = useState('');
   const [filter, setFilter] = useState('all');
   const [supplierTrackingFilter, setSupplierTrackingFilter] = useState('all');
+  const [orderSourceFilter, setOrderSourceFilter] = useState<'all'|'own'|'supplier'|'seller'>('all');
   const [reviewFilter, setReviewFilter] = useState<'all'|'review'|'unreviewed'>('all');
   const [orderSearch, setOrderSearch] = useState('');
   const [messageSearch, setMessageSearch] = useState('');
@@ -978,13 +979,14 @@ export default function Admin() {
   const orderTerm = normalizeSearch(orderSearch);
   const visibleOrders = orders.filter(o => {
     const productMatch = productOrderFilter === 'all' || o.product_id === productOrderFilter;
+    const sourceMatch = orderSourceFilter === 'all' || (orderSourceFilter === 'supplier' && o.supplier_fulfilled) || (orderSourceFilter === 'seller' && Boolean(o.seller_id) && !o.supplier_fulfilled) || (orderSourceFilter === 'own' && !o.supplier_fulfilled && !o.seller_id);
     const statusMatch = filter === 'all' || o.status === filter;
     const reviewMatch = reviewFilter === 'all' || (reviewFilter === 'review' && o.review_status === 'review') || (reviewFilter === 'unreviewed' && o.review_status === 'review' && !o.reviewed_at);
     const supplierStage = o.supplier_tracking_status ?? (o.supplier_fulfilled ? 'awaiting_copy' : null);
     const supplierMatch = supplierTrackingFilter === 'all' || (o.supplier_fulfilled && supplierStage === supplierTrackingFilter);
     const searchMatch = !orderTerm || [String(o.order_number),o.customer_name,o.customer_phone,o.wilaya,o.delivery_address,o.products?.name_ar ?? '']
       .some(value => normalizeSearch(value).includes(orderTerm));
-    return productMatch && statusMatch && reviewMatch && supplierMatch && searchMatch;
+    return productMatch && sourceMatch && statusMatch && reviewMatch && supplierMatch && searchMatch;
   });
   const orderGroups = visibleOrders.reduce((groups,order)=>{const key=order.product_id||'unknown';if(!groups[key])groups[key]={name:order.products?.name_ar??'منتج محذوف',orders:[] as Order[]};groups[key].orders.push(order);return groups;},{} as Record<string,{name:string;orders:Order[]}>);
   Object.values(orderGroups).forEach(group=>group.orders.sort((a,b)=>Number(b.order_number)-Number(a.order_number)));
@@ -1053,37 +1055,21 @@ export default function Admin() {
         <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':tab==='sellers'?'إدارة البائعين والاشتراكات':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':tab==='sellers'?'البائعون والاشتراكات':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':tab==='sellers'?'إدارة ملفات البائعين ومراجعة الدفع والهوية وتفعيل الاشتراكات.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
         {notice && <p className="admin-notice">{notice}</p>}
         {tab==='home' ? <section className="admin-home">
-          <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
-          <div className="admin-home-heading"><div><h2>مركز متابعة البائعين</h2><p>أهم المهام التي تحتاج إلى مراجعتك، وتتحدث تلقائياً أثناء فتح لوحة الإدارة.</p></div><button type="button" className="secondary-button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}>فتح إدارة البائعين</button></div>
-          <div className="admin-stats seller-home-stats"><div><span>اشتراكات تنتظر المراجعة</span><strong>{sellerRequests.filter(r=>r.status==='pending').length}</strong></div><div><span>منتجات بائعين تنتظر النشر</span><strong>{products.filter(p=>Boolean(p.seller_id)&&!p.is_published).length}</strong></div><div><span>متاجر باشتراك نشط</span><strong>{sellerProfiles.filter(p=>p.status==='active'&&p.subscription_status==='active'&&p.subscription_expires_at&&new Date(p.subscription_expires_at).getTime()>Date.now()).length}</strong></div><div><span>متاجر موقوفة</span><strong>{sellerProfiles.filter(p=>p.status==='suspended').length}</strong></div></div>
-          <div className="admin-home-heading"><div><h2>قائمة المتابعة ذات الأولوية</h2><p>يرتب النظام الحالات التي قد تحتاج تدخلك، دون تغيير الطلبات أو الاشتراكات تلقائياً.</p></div></div>
-          <div className="admin-stats seller-home-stats">
-            <button type="button" onClick={()=>{setTab('orders');setFilter('pending');setReviewFilter('all');}}><span>طلبات معلقة لأكثر من 24 ساعة</span><strong>{urgentPendingOrders.length}</strong><small>افتح الطلبات لمتابعتها</small></button>
-            <button type="button" onClick={()=>{setTab('orders');setReviewFilter('unreviewed');setFilter('all');}}><span>طلبات تحتاج مراجعة المخاطر</span><strong>{riskReviewOrders.length}</strong><small>راجعها قبل التأكيد</small></button>
-            <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>اشتراكات تنتهي خلال 7 أيام</span><strong>{expiringSellerProfiles.length}</strong><small>تابع التجديد مع البائعين</small></button>
-          </div>
-          <div className="admin-home-heading"><div><h2>متابعة مراحل التنفيذ</h2><p>تنبيهات زمنية لمتابعة الطلبات المتوقفة في كل مرحلة؛ لا تغيّر الحالة تلقائياً.</p></div></div>
-          <div className="admin-stats seller-home-stats">
-            <button type="button" onClick={()=>{setTab('orders');setFilter('confirmed');setReviewFilter('all');}}><span>مؤكدة دون شحن لأكثر من 48 ساعة</span><strong>{staleConfirmedOrders.length}</strong><small>تحقق من تجهيز الطلب وإرساله</small></button>
-            <button type="button" onClick={()=>{setTab('orders');setFilter('shipped');setReviewFilter('all');}}><span>مشحونة دون تسليم لأكثر من 7 أيام</span><strong>{staleShippedOrders.length}</strong><small>تحقق من حالة التوصيل</small></button>
-          </div>
-          <div className="admin-home-heading"><div><h2>متابعة طلبات المورد</h2><p>راقب ما ينتظر النسخ، وما نُسخ ولم يُرسل بعد، والطلبات التي تحتاج متابعة أو تدخلاً.</p></div><button type="button" className="secondary-button" onClick={()=>{setTab('orders');setFilter('all');setReviewFilter('all');setSupplierTrackingFilter('all');}}>عرض جميع طلبات المورد</button></div>
-          <div className="admin-stats seller-home-stats supplier-home-stats">
-            <button type="button" onClick={()=>{setTab('orders');setFilter('all');setReviewFilter('all');setSupplierTrackingFilter('awaiting_copy');}}><span>بانتظار نسخ البيانات</span><strong>{supplierAwaitingCopy.length}</strong><small>طلبات لم تبدأ معالجتها لدى المورد</small></button>
-            <button type="button" onClick={()=>{setTab('orders');setFilter('all');setReviewFilter('all');setSupplierTrackingFilter('copied');}}><span>نُسخت ولم تُرسل بعد</span><strong>{supplierCopied.length}</strong><small>تحتاج إدخالها في سوقلي</small></button>
-            <button type="button" onClick={()=>{setTab('orders');setFilter('all');setReviewFilter('all');setSupplierTrackingFilter('submitted');}}><span>أُرسلت وتنتظر تأكيد المورد</span><strong>{supplierSubmitted.length}</strong><small>تابع قبول المورد</small></button>
-            <button type="button" onClick={()=>{setTab('orders');setFilter('all');setReviewFilter('all');setSupplierTrackingFilter('issue');}}><span>طلبات بها مشكلة</span><strong>{supplierIssues.length}</strong><small>تحتاج تدخلك</small></button>
-          </div>
-          <div className="admin-home-heading"><div><h2>الوصول السريع</h2><p>اختر القسم الذي تريد العمل فيه.</p></div></div>
-          <div className="admin-shortcuts">
-            <button type="button" onClick={()=>setTab('products')}><span>▦</span><strong>إدارة المنتجات</strong><small>إضافة وتعديل المنتجات ومتابعة مخزونها</small><b>فتح القسم ←</b></button>
-            <button type="button" onClick={()=>setTab('orders')}><span>▤</span><strong>طلبات الزبائن</strong><small>متابعة الطلبات وتحديث حالتها</small><b>فتح القسم ←</b></button>
-            <button type="button" onClick={()=>{setTab('messages');void loadCustomerMessages();}}><span>✉</span><strong>رسائل الزبائن</strong><small>الرسائل التي تنتظر المتابعة</small><b>فتح القسم ←</b></button>
-            <button type="button" onClick={()=>{setTab('knowledge');void loadAssistantKnowledge();}}><span>✧</span><strong>معرفة المساعد</strong><small>إدارة الأسئلة والإجابات المعتمدة</small><b>فتح القسم ←</b></button>
-            <button type="button" onClick={()=>setTab('analytics')}><span>▥</span><strong>التحليلات</strong><small>مؤشرات الأداء وحركة المتجر</small><b>فتح القسم ←</b></button>
-            <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>♙</span><strong>البائعون والاشتراكات</strong><small>{sellerRequests.filter(r=>r.status==='pending').length} اشتراك ينتظر المراجعة · {products.filter(p=>Boolean(p.seller_id)&&!p.is_published).length} منتجاً ينتظر النشر</small><b>فتح مركز البائعين ←</b></button>
-          </div>
-        </section> : tab==='products' ? <section className="admin-panel">
+           <div className="admin-home-heading"><div><h2>ماذا تريد أن تفعل؟</h2><p>اختر المهمة مباشرة. كل نوع من الطلبات يبقى منفصلاً عن الآخر.</p></div></div>
+           <div className="admin-shortcuts">
+             <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('all');setFilter('all');setReviewFilter('all');setSupplierTrackingFilter('all');}}><span>▤</span><strong>متابعة الطلبات</strong><small>{orders.length} طلب · {orders.filter(o=>o.status==='pending').length} بانتظار التأكيد</small><b>فتح الطلبات ←</b></button>
+             <button type="button" onClick={()=>{setTab('products');setSelectedProductId(null);}}><span>▦</span><strong>إدارة المنتجات</strong><small>{products.length} منتج في الكتالوج</small><b>فتح المنتجات ←</b></button>
+             <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>♙</span><strong>إدارة البائعين</strong><small>${sellerRequests.filter(r=>r.status==='pending').length} طلب اشتراك ينتظر المراجعة · ${products.filter(p=>Boolean(p.seller_id)&&!p.is_published).length} منتج بائع ينتظر النشر</small><b>فتح البائعين ←</b></button>
+           </div>
+           <div className="admin-home-heading"><div><h2>ما يحتاج إلى انتباهك</h2><p>تنبيهات للمراجعة فقط؛ النظام لا يغيّر حالة الطلب تلقائياً.</p></div></div>
+           <div className="admin-stats seller-home-stats">
+             <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('all');setFilter('pending');setReviewFilter('all');}}><span>طلبات معلقة لأكثر من 24 ساعة</span><strong>{urgentPendingOrders.length}</strong><small>فتح الطلبات المعلقة</small></button>
+             <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('all');setReviewFilter('unreviewed');setFilter('all');}}><span>طلبات تحتاج مراجعة</span><strong>{riskReviewOrders.length}</strong><small>مراجعة قبل التأكيد</small></button>
+             <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('supplier');setSupplierTrackingFilter('issue');setFilter('all');setReviewFilter('all');}}><span>مشكلات طلبات المورد</span><strong>{supplierIssues.length}</strong><small>متابعة المورد بشكل منفصل</small></button>
+             <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>اشتراكات تنتهي خلال 7 أيام</span><strong>{expiringSellerProfiles.length}</strong><small>فتح إدارة البائعين</small></button>
+           </div>
+           <p className="panel-subtitle">معلومة: طلبات المورد لا تخصم من مخزون منتجات البركة الخاصة، وطلبات البائعين لها متابعة مستقلة.</p>
+         </section> : tab==='products' ? <section className="admin-panel">
         <div className="admin-list-heading"><div><h2 className="subheading">إدارة المنتجات</h2><p className="panel-subtitle">أضف المنتجات وعدّل بياناتها وروابط صفحاتها.</p></div><button type="button" className="primary-button" disabled={busy} onClick={()=>{resetDraft();setProductWizardOpen(true);setProductStep(0);}}>＋ إضافة منتج جديد</button></div>
         {productWizardOpen&&<section className="product-wizard" aria-label="معالج إضافة المنتج">
           <div className="wizard-heading"><div><span className="eyebrow">{editing?'تعديل منتج':'منتج جديد'}</span><h2>{['اختر نوع المنتج','المعلومات الأساسية','وصف المنتج',draft.product_type==='affiliate'?'رابط الإحالة والسعر':'السعر والمخزون','صور المنتج','المراجعة والنشر'][productStep]}</h2></div><button type="button" className="secondary-button" disabled={busy} onClick={resetDraft}>إغلاق</button></div>
@@ -1127,6 +1113,14 @@ export default function Admin() {
         </article>)}{!visibleProducts.length&&<p className="state">{products.length?'لا توجد منتجات تطابق البحث.':'لا توجد منتجات بعد.'}</p>}</div>}
         <section className="inventory-settings"><h3>إعدادات المخزون والأصناف</h3><div className="inventory-setting-row"><label>مدة السماح بعد نفاد المخزون (بالساعات)<input type="number" min="1" max="720" value={stockGraceHours} onChange={e=>setStockGraceHours(Number(e.target.value))}/></label><button type="button" className="secondary-button" disabled={savingStockSettings} onClick={()=>void saveStockGrace()}>{savingStockSettings?'جارٍ الحفظ...':'حفظ المدة'}</button></div><p className="panel-subtitle">بعد انتهاء المدة يخفي النظام المنتج تلقائياً. عند إعادة توفير المخزون يعود المنتج للظهور إذا كان منشوراً قبل نفاده.</p><div className="inventory-setting-row"><label>إضافة صنف جديد<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="اسم الصنف"/></label><button type="button" className="secondary-button" onClick={()=>void addCategory()}>إضافة الصنف</button></div><div className="category-admin-list">{categories.map(c=><div key={c.id}><strong>{c.name_ar}</strong><button type="button" className="secondary-button" onClick={()=>void toggleCategory(c)}>{c.is_active?'إيقاف':'تفعيل'}</button></div>)}</div></section>
       </section> : tab==='orders' ? <section className="admin-panel">
+         <div className="product-type-tabs order-source-tabs" aria-label="نوع الطلبات">
+           <button type="button" className={orderSourceFilter==='all'?'active':''} onClick={()=>{setOrderSourceFilter('all');setSupplierTrackingFilter('all');}}>كل الطلبات ({orders.length})</button>
+           <button type="button" className={orderSourceFilter==='own'?'active':''} onClick={()=>{setOrderSourceFilter('own');setSupplierTrackingFilter('all');}}>منتجات البركة ({orders.filter(o=>!o.supplier_fulfilled&&!o.seller_id).length})</button>
+           <button type="button" className={orderSourceFilter==='supplier'?'active':''} onClick={()=>{setOrderSourceFilter('supplier');setSupplierTrackingFilter('all');}}>منتجات المورد ({supplierOrders.length})</button>
+           <button type="button" className={orderSourceFilter==='seller'?'active':''} onClick={()=>{setOrderSourceFilter('seller');setSupplierTrackingFilter('all');}}>منتجات البائعين ({orders.filter(o=>Boolean(o.seller_id)&&!o.supplier_fulfilled).length})</button>
+         </div>
+         {orderSourceFilter==='supplier'&&<p className="panel-subtitle">هذه الطلبات تخص منتجات المورد؛ متابعتها منفصلة ولا تخصم من مخزون منتجات البركة الخاصة.</p>}
+         {orderSourceFilter==='seller'&&<p className="panel-subtitle">هذه الطلبات تخص منتجات البائعين، وتبقى منفصلة عن منتجات البركة ومنتجات المورد.</p>}
         <div className="orders-heading"><div><h2>طلبات الزبائن <span className="admin-result-count">{visibleOrders.length} / {orders.length}</span></h2><input className="admin-search" type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ابحث برقم الطلب أو الاسم أو الهاتف..." aria-label="البحث في الطلبات"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadOrders()}>تحديث</button><select aria-label="فلترة حالة الطلب" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select></div></div>
         <div className="order-product-filter"><label>مراجعة المخاطر<select value={reviewFilter} onChange={e=>setReviewFilter(e.target.value as typeof reviewFilter)}><option value="all">كل الطلبات</option><option value="review">الطلبات المصنفة للمراجعة</option><option value="unreviewed">تنتظر مراجعة المدير</option></select></label><label>متابعة المورد<select value={supplierTrackingFilter} onChange={e=>setSupplierTrackingFilter(e.target.value)}><option value="all">كل الطلبات</option><option value="awaiting_copy">بانتظار النسخ</option><option value="copied">تم النسخ ولم يُرسل</option><option value="submitted">تم الإرسال / ينتظر التأكيد</option><option value="supplier_confirmed">أكد المورد</option><option value="supplier_shipped">شحن المورد</option><option value="supplier_delivered">سلّم المورد</option><option value="issue">توجد مشكلة</option></select></label><label>عرض طلبات المنتج<select value={productOrderFilter} onChange={e=>setProductOrderFilter(e.target.value)}><option value="all">كل المنتجات</option>{products.map(p=><option value={p.id} key={p.id}>{p.name_ar}</option>)}</select></label></div>
         <div className="order-product-groups">{sortedOrderGroups.map(([productId,group])=><section className="order-product-group" key={productId}><header><h3>{group.name}</h3><span>{group.orders.length} طلب</span></header><div className="order-summary-list">{group.orders.map(o=><button type="button" className="order-summary" key={o.id} onClick={()=>setSelectedOrderId(o.id)}><strong>#{o.order_number}</strong><span>{o.customer_name}</span><small>{new Date(o.created_at).toLocaleDateString('ar-DZ')}</small><b className={`order-status status-${o.status}`}>{statusNames[o.status]}</b>{o.review_status==='review'&&<small className={o.reviewed_at?'review-complete':'review-pending'}>{o.reviewed_at?'تمت مراجعة المخاطر':'تحتاج مراجعة'}</small>}<span className="summary-open">التفاصيل ←</span></button>)}</div></section>)}{!visibleOrders.length&&<p className="state">لا توجد طلبات تطابق البحث أو الفلتر.</p>}</div>
