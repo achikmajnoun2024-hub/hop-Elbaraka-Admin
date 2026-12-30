@@ -504,7 +504,8 @@ export default function Admin() {
       setDraft(d => ({ ...d, image_urls: urls }));
       if (!failed) setNotice('تم رفع الصور بنجاح.');
     } catch {
-      setNotice('انقطع الاتصال أثناء رفع الصور. أعد المحاولة للصور التي لم تكتمل.');
+      setDraft(d => ({ ...d, image_urls: urls }));
+      setNotice('انقطع الاتصال أثناء رفع الصور. احتفظنا بالصور التي اكتمل رفعها؛ أعد المحاولة للصور المتبقية.');
     } finally {
       setBusy(false);
       input.value = '';
