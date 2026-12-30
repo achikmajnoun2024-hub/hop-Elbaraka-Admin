@@ -541,8 +541,21 @@ export default function Admin() {
         setNotice('المنتج غير موجود أو سبق حذفه. حدّث القائمة.');
         return;
       }
+      const imagePaths = (product.image_urls ?? []).flatMap((rawUrl) => {
+        try {
+          const parsed = new URL(rawUrl);
+          const marker = '/storage/v1/object/public/store-images/';
+          const at = parsed.pathname.indexOf(marker);
+          return at >= 0 ? [decodeURIComponent(parsed.pathname.slice(at + marker.length))] : [];
+        } catch { return []; }
+      });
+      let imageCleanupWarning = '';
+      if (imagePaths.length) {
+        const { error: imageError } = await supabase!.storage.from('store-images').remove(imagePaths);
+        if (imageError) imageCleanupWarning = ' تعذر حذف بعض ملفات الصور من التخزين؛ راجع التخزين واحذف الملفات المتبقية يدوياً.';
+      }
       if (editing === product.id) resetDraft();
-      setNotice('تم حذف المنتج نهائياً بكل بياناته المرتبطة، مع الاحتفاظ بالطلبات السابقة.');
+      setNotice('تم حذف سجل المنتج وإحصائياته المرتبطة، مع الاحتفاظ بالطلبات السابقة.' + imageCleanupWarning);
       await loadProducts();
       await loadOrders();
     } catch {
