@@ -537,10 +537,13 @@ export default function Admin() {
     };
     try {
       const result = editing
-        ? await supabase!.from('products').update(payload).eq('id', editing)
-        : await supabase!.from('products').insert({ ...payload, slug: makeSlug(draft.name_ar) });
-      if (result.error) setNotice('لم يتم حفظ المنتج. تحقق من الاتصال والبيانات ثم حاول مجدداً.');
-      else {
+        ? await supabase!.from('products').update(payload).eq('id', editing).select('id').maybeSingle()
+        : await supabase!.from('products').insert({ ...payload, slug: makeSlug(draft.name_ar) }).select('id').single();
+      if (result.error || !result.data) {
+        setNotice(editing
+          ? 'لم يتم تحديث المنتج: لم يُعثر عليه أو لا توجد صلاحية لتعديله. حدّث القائمة وتحقق من المنتج.'
+          : 'لم يتم حفظ المنتج. تحقق من الاتصال والبيانات ثم حاول مجدداً.');
+      } else {
         const removedImages = existingProduct
           ? (existingProduct.image_urls ?? []).filter(url => !draft.image_urls.includes(url))
           : [];
