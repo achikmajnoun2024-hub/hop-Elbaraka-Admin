@@ -585,7 +585,7 @@ export default function Admin() {
         ? await cleanupUnreferencedImages(product.image_urls)
         : false;
       const imageCleanupWarning = imageCleanupFailed
-        ? ' تعذر حذف بعض ملفات الصور القديمة أو ما زالت مستخدمة من منتج آخر؛ لم تُحذف الصور المشتركة.'
+        ? ' تعذر حذف بعض ملفات الصور القديمة من التخزين؛ الصور التي ما زالت مستخدمة لم تُحذف.'
         : '';
       if (editing === product.id) resetDraft();
       setNotice('تم حذف سجل المنتج وإحصائياته المرتبطة، مع الاحتفاظ بالطلبات السابقة.' + imageCleanupWarning);
