@@ -446,6 +446,36 @@ export default function Admin() {
     if(productStep<5)setProductStep(step=>step+1); else void saveProduct(e);
   }
 
+  async function cleanupUnreferencedImages(urls: string[]): Promise<boolean> {
+    let failed = false;
+    for (const url of [...new Set(urls)]) {
+      let path = '';
+      try {
+        const parsed = new URL(url);
+        const marker = '/storage/v1/object/public/store-images/';
+        const at = parsed.pathname.indexOf(marker);
+        if (at < 0) continue;
+        path = decodeURIComponent(parsed.pathname.slice(at + marker.length));
+      } catch {
+        continue;
+      }
+      try {
+        const { data: references, error: referenceError } = await supabase!
+          .from('products').select('id').contains('image_urls', [url]).limit(1);
+        if (referenceError) {
+          failed = true;
+          continue;
+        }
+        if ((references ?? []).length > 0) continue;
+        const { error: removeError } = await supabase!.storage.from('store-images').remove([path]);
+        if (removeError) failed = true;
+      } catch {
+        failed = true;
+      }
+    }
+    return failed;
+  }
+
   async function uploadImages(e: ChangeEvent<HTMLInputElement>) {
     const input = e.target;
     const files = Array.from(input.files ?? []);
@@ -455,9 +485,9 @@ export default function Admin() {
     let failed = false;
     try {
       for (const file of files) {
-        if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 5 * 1024 * 1024) {
           failed = true;
-          setNotice('يسمح بصور لا يتجاوز حجم الواحدة 5 ميغابايت.');
+          setNotice('يسمح فقط بصور JPG وPNG وWebP وGIF، بحجم لا يتجاوز 5 ميغابايت للصورة.');
           continue;
         }
         const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -510,7 +540,16 @@ export default function Admin() {
         ? await supabase!.from('products').update(payload).eq('id', editing)
         : await supabase!.from('products').insert({ ...payload, slug: makeSlug(draft.name_ar) });
       if (result.error) setNotice('لم يتم حفظ المنتج. تحقق من الاتصال والبيانات ثم حاول مجدداً.');
-      else { setNotice(editing ? 'تم تحديث المنتج.' : 'تمت إضافة المنتج بنجاح.'); resetDraft(); await loadProducts(); }
+      else {
+        const removedImages = existingProduct
+          ? (existingProduct.image_urls ?? []).filter(url => !draft.image_urls.includes(url))
+          : [];
+        const cleanupFailed = removedImages.length ? await cleanupUnreferencedImages(removedImages) : false;
+        setNotice((editing ? 'تم تحديث المنتج.' : 'تمت إضافة المنتج بنجاح.') +
+          (cleanupFailed ? ' تعذر حذف بعض الصور القديمة غير المستخدمة؛ لم تتأثر بيانات المنتج.' : ''));
+        resetDraft();
+        await loadProducts();
+      }
     } catch {
       setNotice('انقطع الاتصال أثناء حفظ المنتج. تحقق من القائمة قبل إعادة المحاولة.');
     } finally {
@@ -542,19 +581,12 @@ export default function Admin() {
         setNotice('المنتج غير موجود أو سبق حذفه. حدّث القائمة.');
         return;
       }
-      const imagePaths = (product.image_urls ?? []).flatMap((rawUrl) => {
-        try {
-          const parsed = new URL(rawUrl);
-          const marker = '/storage/v1/object/public/store-images/';
-          const at = parsed.pathname.indexOf(marker);
-          return at >= 0 ? [decodeURIComponent(parsed.pathname.slice(at + marker.length))] : [];
-        } catch { return []; }
-      });
-      let imageCleanupWarning = '';
-      if (imagePaths.length) {
-        const { error: imageError } = await supabase!.storage.from('store-images').remove(imagePaths);
-        if (imageError) imageCleanupWarning = ' تعذر حذف بعض ملفات الصور من التخزين؛ راجع التخزين واحذف الملفات المتبقية يدوياً.';
-      }
+      const imageCleanupFailed = product.image_urls?.length
+        ? await cleanupUnreferencedImages(product.image_urls)
+        : false;
+      const imageCleanupWarning = imageCleanupFailed
+        ? ' تعذر حذف بعض ملفات الصور القديمة أو ما زالت مستخدمة من منتج آخر؛ لم تُحذف الصور المشتركة.'
+        : '';
       if (editing === product.id) resetDraft();
       setNotice('تم حذف سجل المنتج وإحصائياته المرتبطة، مع الاحتفاظ بالطلبات السابقة.' + imageCleanupWarning);
       await loadProducts();
