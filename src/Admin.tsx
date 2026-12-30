@@ -566,8 +566,8 @@ export default function Admin() {
     if(name.length<2){setNotice('اسم الصنف قصير جداً.');return;}
     try {
       const slug=createCategorySlug(name);
-      const {error}=await supabase!.from('categories').insert({name_ar:name,slug,sort_order:categories.length*10,is_active:true});
-      if(error){setNotice('تعذرت إضافة الصنف. قد يكون الاسم مستخدماً أو توجد مشكلة اتصال.');return;}
+      const {data,error}=await supabase!.from('categories').insert({name_ar:name,slug,sort_order:categories.length*10,is_active:true}).select('id').single();
+      if(error||!data){setNotice('لم تتم إضافة الصنف. قد يكون الاسم مستخدماً أو توجد مشكلة اتصال أو صلاحيات.');return;}
       setCategoryName('');
       setNotice('تمت إضافة الصنف.');
       await loadProducts();
@@ -577,8 +577,8 @@ export default function Admin() {
   }
   async function toggleCategory(category:{id:string;is_active:boolean}){
     try {
-      const {error}=await supabase!.from('categories').update({is_active:!category.is_active,updated_at:new Date().toISOString()}).eq('id',category.id).select('id').maybeSingle();
-      if(error){setNotice('تعذر تحديث الصنف. تحقق من الاتصال والصلاحيات.');return;}
+      const {data,error}=await supabase!.from('categories').update({is_active:!category.is_active,updated_at:new Date().toISOString()}).eq('id',category.id).select('id').maybeSingle();
+      if(error||!data){setNotice('لم يتم تحديث الصنف. ربما لم يعد موجوداً أو لا توجد صلاحية.');return;}
       setNotice('تم تحديث الصنف.');
       await loadProducts();
     } catch {
@@ -589,8 +589,8 @@ export default function Admin() {
     if(!Number.isInteger(stockGraceHours)||stockGraceHours<1||stockGraceHours>720){setNotice('اختر مدة بين ساعة و720 ساعة.');return;}
     setSavingStockSettings(true);
     try {
-      const {error}=await supabase!.from('store_settings').upsert({id:true,out_of_stock_grace_hours:stockGraceHours,updated_at:new Date().toISOString()});
-      setNotice(error?'تعذر حفظ مدة السماح. تحقق من الاتصال والصلاحيات.':'تم حفظ مدة السماح.');
+      const {data,error}=await supabase!.from('store_settings').upsert({id:true,out_of_stock_grace_hours:stockGraceHours,updated_at:new Date().toISOString()}).select('id').single();
+      setNotice(error||!data?'لم يتم تأكيد حفظ مدة السماح. أعد تحميل الإعداد للتحقق.':'تم حفظ مدة السماح.');
     } catch {
       setNotice('انقطع الاتصال أثناء حفظ مدة السماح. أعد تحميل الإعداد للتحقق قبل المحاولة مجدداً.');
     } finally {
