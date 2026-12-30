@@ -562,13 +562,41 @@ export default function Admin() {
   }
 
   async function addCategory(){
-    const name=categoryName.trim(); if(name.length<2){setNotice('اسم الصنف قصير جداً.');return;}
-    const slug=createCategorySlug(name);
-    const {error}=await supabase!.from('categories').insert({name_ar:name,slug,sort_order:categories.length*10,is_active:true});
-    setNotice(error?'تعذرت إضافة الصنف.':'تمت إضافة الصنف.'); if(!error){setCategoryName('');await loadProducts();}
+    const name=categoryName.trim();
+    if(name.length<2){setNotice('اسم الصنف قصير جداً.');return;}
+    try {
+      const slug=createCategorySlug(name);
+      const {error}=await supabase!.from('categories').insert({name_ar:name,slug,sort_order:categories.length*10,is_active:true});
+      if(error){setNotice('تعذرت إضافة الصنف. قد يكون الاسم مستخدماً أو توجد مشكلة اتصال.');return;}
+      setCategoryName('');
+      setNotice('تمت إضافة الصنف.');
+      await loadProducts();
+    } catch {
+      setNotice('انقطع الاتصال أثناء إضافة الصنف. حدّث القائمة للتحقق قبل إعادة المحاولة.');
+    }
   }
-  async function toggleCategory(category:{id:string;is_active:boolean}){const {error}=await supabase!.from('categories').update({is_active:!category.is_active,updated_at:new Date().toISOString()}).eq('id',category.id);setNotice(error?'تعذر تحديث الصنف.':'تم تحديث الصنف.');if(!error)await loadProducts();}
-  async function saveStockGrace(){if(!Number.isInteger(stockGraceHours)||stockGraceHours<1||stockGraceHours>720){setNotice('اختر مدة بين ساعة و720 ساعة.');return;}setSavingStockSettings(true);const {error}=await supabase!.from('store_settings').upsert({id:true,out_of_stock_grace_hours:stockGraceHours,updated_at:new Date().toISOString()});setNotice(error?'تعذر حفظ مدة السماح.':'تم حفظ مدة السماح.');setSavingStockSettings(false);}
+  async function toggleCategory(category:{id:string;is_active:boolean}){
+    try {
+      const {error}=await supabase!.from('categories').update({is_active:!category.is_active,updated_at:new Date().toISOString()}).eq('id',category.id).select('id').maybeSingle();
+      if(error){setNotice('تعذر تحديث الصنف. تحقق من الاتصال والصلاحيات.');return;}
+      setNotice('تم تحديث الصنف.');
+      await loadProducts();
+    } catch {
+      setNotice('انقطع الاتصال أثناء تحديث الصنف. حدّث القائمة للتحقق من حالته.');
+    }
+  }
+  async function saveStockGrace(){
+    if(!Number.isInteger(stockGraceHours)||stockGraceHours<1||stockGraceHours>720){setNotice('اختر مدة بين ساعة و720 ساعة.');return;}
+    setSavingStockSettings(true);
+    try {
+      const {error}=await supabase!.from('store_settings').upsert({id:true,out_of_stock_grace_hours:stockGraceHours,updated_at:new Date().toISOString()});
+      setNotice(error?'تعذر حفظ مدة السماح. تحقق من الاتصال والصلاحيات.':'تم حفظ مدة السماح.');
+    } catch {
+      setNotice('انقطع الاتصال أثناء حفظ مدة السماح. أعد تحميل الإعداد للتحقق قبل المحاولة مجدداً.');
+    } finally {
+      setSavingStockSettings(false);
+    }
+  }
 
   async function deleteProduct(product: Product) {
     if (busy) return;
