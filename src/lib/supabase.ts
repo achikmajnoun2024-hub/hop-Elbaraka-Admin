@@ -27,6 +27,9 @@ export type Product = {
   affiliate_url: string | null;
   affiliate_network: string | null;
   affiliate_commission_percent: number | null;
+  supplier_fulfilled?: boolean;
+  supplier_cost_dzd?: number | null;
+  supplier_margin_dzd?: number | null;
 };
 
 export const formatPrice = (price: number) =>
