@@ -516,6 +516,7 @@ export default function Admin() {
     if (authorized) { void loadProducts(); void loadOrders(); void loadCustomerMessages(); void loadAssistantKnowledge(); }
   }, [authorized]);
   useEffect(()=>{if(authorized&&tab==='sellers')void loadSellerRequests();},[authorized,tab]);
+  useEffect(()=>{if(!authorized||tab!=='sellers')return;const timer=window.setInterval(()=>{void loadSellerRequests();},30000);return()=>window.clearInterval(timer);},[authorized,tab]);
 
   // Keep the orders inbox current while the administrator is viewing it.
   useEffect(() => {
