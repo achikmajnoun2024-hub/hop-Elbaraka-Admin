@@ -258,9 +258,11 @@ export default function Admin() {
     setPaymentInstructions(settings.data?.payment_instructions||'');
   }
   async function openSellerDocument(path:string) {
+    const popup=window.open('about:blank','_blank');
     const {data,error}=await supabase!.storage.from('seller-private-documents').createSignedUrl(path,120);
-    if(error||!data?.signedUrl){setNotice('تعذر فتح الوثيقة الخاصة.');return;}
-    window.open(data.signedUrl,'_blank','noopener,noreferrer');
+    if(error||!data?.signedUrl){popup?.close();setNotice('تعذر فتح الوثيقة الخاصة.');return;}
+    if(popup){popup.opener=null;popup.location.href=data.signedUrl;}
+    else window.location.href=data.signedUrl;
   }
   async function reviewSellerRequest(request:any,approved:boolean) {
     if(sellerBusy)return;
