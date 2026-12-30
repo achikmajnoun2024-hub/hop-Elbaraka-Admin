@@ -229,7 +229,7 @@ export default function Admin() {
       const productRows: Product[] = [];
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase!.from('products').select('*')
-          .order('created_at', { ascending: false }).range(offset, offset + 499);
+          .order('created_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + 499);
         if (error) {
           setNotice('تعذر تحميل المنتجات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
           return;
@@ -292,7 +292,7 @@ export default function Admin() {
       const rows: CustomerMessage[] = [];
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase!.from('customer_messages').select('*')
-          .order('created_at', { ascending: false }).range(offset, offset + 499);
+          .order('created_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + 499);
         if (error) {
           setNotice('تعذر تحميل رسائل الزبائن. تحقق من الاتصال ثم أعد المحاولة.');
           return;
