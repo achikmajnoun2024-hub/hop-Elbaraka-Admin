@@ -1037,17 +1037,17 @@ export default function Admin() {
   return <main className="admin-shell admin-shell-modern" dir="rtl">
     <header className="admin-top"><a href={storeUrl} className="brand"><span className="brand-mark">ب</span><span>إدارة متجر البركة<small>{email}</small></span></a><div className="admin-top-actions"><a className="secondary-button" href={storeUrl}>عرض المتجر</a><button className="secondary-button" onClick={logout}>تسجيل الخروج</button></div></header>
     <div className="admin-layout">
-      <aside className="admin-sidebar" aria-label="التنقل في لوحة الإدارة">
-        <div className="admin-sidebar-label">القائمة الرئيسية</div>
+      <aside className="admin-sidebar admin-sidebar-simple" aria-label="التنقل في لوحة الإدارة">
+        <div className="admin-sidebar-label">ابدأ من هنا</div>
         <button className={tab==='home'?'active':''} onClick={()=>setTab('home')}><span>⌂</span>الرئيسية</button>
-        <button className={tab==='products'?'active':''} onClick={()=>{setTab('products');setSelectedProductId(null);}}><span>▦</span>المنتجات</button>
-        <button className={tab==='orders'?'active':''} onClick={()=>{setTab('orders');setSelectedProductId(null);}}><span>▤</span>الطلبات</button>
+        <button className={tab==='orders'?'active':''} onClick={()=>{setTab('orders');setSelectedProductId(null);}}><span>▤</span>الطلبات ومتابعتها</button>
+        <button className={tab==='products'?'active':''} onClick={()=>{setTab('products');setSelectedProductId(null);}}><span>▦</span>منتجات المتجر</button>
+        <button className={tab==='sellers'?'active':''} onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>♙</span>البائعون</button>
+        <div className="admin-sidebar-label admin-sidebar-secondary">التواصل والإعدادات</div>
         <button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages();}}><span>✉</span>رسائل الزبائن{customerMessages.filter(m=>m.status==='new').length>0&&<b className="sidebar-count">{customerMessages.filter(m=>m.status==='new').length}</b>}</button>
-        <div className="admin-sidebar-label admin-sidebar-secondary">أدوات المتجر</div>
-        <button className={tab==='knowledge'?'active':''} onClick={()=>{setTab('knowledge');void loadAssistantKnowledge();}}><span>✧</span>معرفة المساعد</button>
-        <button className={tab==='sellers'?'active':''} onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>♙</span>البائعون والاشتراكات</button>
-        <button className={tab==='analytics'?'active':''} onClick={()=>setTab('analytics')}><span>▥</span>التحليلات</button>
-        <div className="admin-sidebar-footer"><span className="sidebar-status-dot"></span>نظام إدارة متجر البركة</div>
+        <button className={tab==='analytics'?'active':''} onClick={()=>setTab('analytics')}><span>▥</span>التقارير والأرقام</button>
+        <button className={tab==='knowledge'?'active':''} onClick={()=>{setTab('knowledge');void loadAssistantKnowledge();}}><span>✧</span>إعدادات مساعد المتجر</button>
+        <div className="admin-sidebar-footer"><span className="sidebar-status-dot"></span>يمكنك البدء من الرئيسية؛ باقي الأقسام عند الحاجة.</div>
       </aside>
       <div className="admin-wrap">
         <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':tab==='sellers'?'إدارة البائعين والاشتراكات':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':tab==='sellers'?'البائعون والاشتراكات':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':tab==='sellers'?'إدارة ملفات البائعين ومراجعة الدفع والهوية وتفعيل الاشتراكات.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
