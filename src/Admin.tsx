@@ -234,12 +234,27 @@ export default function Admin() {
         if ((data ?? []).length < 500) break;
       }
       setProducts(productRows);
-      const [{data:categoryRows},{data:setting}] = await Promise.all([
+      const [categoryResult, settingsResult] = await Promise.all([
         supabase!.from('categories').select('id,name_ar,slug,sort_order,is_active').order('sort_order'),
         supabase!.from('store_settings').select('out_of_stock_grace_hours').eq('id',true).maybeSingle()
       ]);
-      setCategories((categoryRows??[]) as typeof categories);
-      if(setting) setStockGraceHours(Number(setting.out_of_stock_grace_hours)||24);
+      const auxiliaryLoadWarnings: string[] = [];
+      if (categoryResult.error) {
+        auxiliaryLoadWarnings.push('تعذر تحديث قائمة الأصناف؛ تم الاحتفاظ بالقائمة السابقة.');
+      } else {
+        setCategories((categoryResult.data ?? []) as typeof categories);
+      }
+      if (settingsResult.error) {
+        auxiliaryLoadWarnings.push('تعذر قراءة إعداد مدة إخفاء المنتجات النافدة؛ لم يتم تغيير الإعداد الحالي.');
+      } else if (settingsResult.data) {
+        const graceHours = Number(settingsResult.data.out_of_stock_grace_hours);
+        if (Number.isInteger(graceHours) && graceHours >= 1 && graceHours <= 720) {
+          setStockGraceHours(graceHours);
+        } else {
+          auxiliaryLoadWarnings.push('قيمة مدة السماح في قاعدة البيانات غير صالحة؛ تم الاحتفاظ بالإعداد الحالي.');
+        }
+      }
+      if (auxiliaryLoadWarnings.length) setNotice(auxiliaryLoadWarnings.join(' '));
       const clickRows: { product_id: string }[] = []
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase!.from('affiliate_clicks').select('product_id')
