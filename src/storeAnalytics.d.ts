@@ -1,4 +1,4 @@
-export type AnalyticsOrder = {id:string;product_id:string;quantity:number;unit_price_dzd:number;status:string;created_at:string;products?:{name_ar:string}|null};
+export type AnalyticsOrder = {id:string;product_id:string|null;quantity:number;unit_price_dzd:number;status:string;created_at:string;products?:{name_ar:string}|null};
 export type AnalyticsProduct = {id:string;name_ar:string;product_type:string;is_published:boolean;stock_quantity:number};
 export type AnalyticsMessage = {intent:string;created_at:string};
 export type StoreAnalytics = {
