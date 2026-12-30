@@ -288,6 +288,19 @@ export default function Admin() {
     }catch(e:any){setNotice('تعذر مراجعة الطلب: '+(e?.message||'حاول مجدداً'));}
     finally{setSellerBusy(false);}
   }
+  async function approveSellerProduct(product:Product) {
+    if(!product.seller_id||product.is_published||sellerBusy)return;
+    if(!product.name_ar?.trim()||Number(product.price_dzd)<=0||!product.image_urls?.length||Number(product.stock_quantity)<1){
+      setNotice('لا يمكن نشر المنتج قبل اكتمال الاسم والسعر والصورة وتوفر قطعة واحدة على الأقل.');return;
+    }
+    if(!window.confirm('نشر هذا المنتج في متجر البركة؟'))return;
+    setSellerBusy(true);
+    const {error}=await supabase!.from('products').update({is_published:true}).eq('id',product.id).eq('seller_id',product.seller_id);
+    setSellerBusy(false);
+    if(error){setNotice('تعذر نشر المنتج. تحقق من بياناته ثم أعد المحاولة.');return;}
+    setNotice('تمت الموافقة على المنتج ونشره في المتجر.');
+    await loadProducts();
+  }
   async function updateSellerStatus(profile:any,activate:boolean) {
     if(sellerBusy)return;
     if(activate&&(!profile.subscription_expires_at||new Date(profile.subscription_expires_at).getTime()<=Date.now())){
@@ -1030,7 +1043,7 @@ export default function Admin() {
               <span className="product-card-hint">عرض جميع الطلبات المرتبطة بهذا المنتج ←</span>
             </span>
           </button>
-          <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button><button type="button" className="edit-product-button" disabled={busy} onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" disabled={busy} onClick={()=>void deleteProduct(p)}>حذف نهائي</button></div>
+          <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button>{p.seller_id&&!p.is_published&&<button type="button" className="primary-button" disabled={sellerBusy} onClick={()=>void approveSellerProduct(p)}>موافقة ونشر</button>}<button type="button" className="edit-product-button" disabled={busy} onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" disabled={busy} onClick={()=>void deleteProduct(p)}>حذف نهائي</button></div>
         </article>)}{!visibleProducts.length&&<p className="state">{products.length?'لا توجد منتجات تطابق البحث.':'لا توجد منتجات بعد.'}</p>}</div>}
         <section className="inventory-settings"><h3>إعدادات المخزون والأصناف</h3><div className="inventory-setting-row"><label>مدة السماح بعد نفاد المخزون (بالساعات)<input type="number" min="1" max="720" value={stockGraceHours} onChange={e=>setStockGraceHours(Number(e.target.value))}/></label><button type="button" className="secondary-button" disabled={savingStockSettings} onClick={()=>void saveStockGrace()}>{savingStockSettings?'جارٍ الحفظ...':'حفظ المدة'}</button></div><p className="panel-subtitle">بعد انتهاء المدة يخفي النظام المنتج تلقائياً. عند إعادة توفير المخزون يعود المنتج للظهور إذا كان منشوراً قبل نفاده.</p><div className="inventory-setting-row"><label>إضافة صنف جديد<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="اسم الصنف"/></label><button type="button" className="secondary-button" onClick={()=>void addCategory()}>إضافة الصنف</button></div><div className="category-admin-list">{categories.map(c=><div key={c.id}><strong>{c.name_ar}</strong><button type="button" className="secondary-button" onClick={()=>void toggleCategory(c)}>{c.is_active?'إيقاف':'تفعيل'}</button></div>)}</div></section>
       </section> : tab==='orders' ? <section className="admin-panel">
