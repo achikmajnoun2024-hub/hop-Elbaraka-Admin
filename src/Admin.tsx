@@ -18,7 +18,7 @@ const emptyKnowledge:KnowledgeDraft = { title:'', category:'general', question_p
 
 type Order = {
   id: string; order_number: number; product_id: string | null; quantity: number;
-  unit_price_dzd: number; delivery_method: 'home'|'office'; delivery_fee_dzd: number; total_price_dzd: number; supplier_fulfilled: boolean; customer_name: string; customer_phone: string;
+  unit_price_dzd: number; delivery_method: 'home'|'office'; delivery_fee_dzd: number; total_price_dzd: number; supplier_fulfilled: boolean; supplier_product_code: string | null; customer_name: string; customer_phone: string;
   wilaya: string; commune: string | null; delivery_address: string; customer_note: string | null;
   status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   inventory_reserved: boolean;
