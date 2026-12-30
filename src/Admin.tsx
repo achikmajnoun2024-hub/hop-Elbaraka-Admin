@@ -28,6 +28,7 @@ type Order = {
   reviewed_at: string | null;
   reviewed_by: string | null;
   created_at: string;
+  updated_at: string;
   products?: { name_ar: string; slug: string; supplier_product_code?: string | null } | null;
 };
 
@@ -541,7 +542,7 @@ export default function Admin() {
 
   // Keep the orders inbox current while the administrator is viewing it.
   useEffect(() => {
-    if (!authorized || tab !== 'orders') return;
+    if (!authorized || (tab !== 'orders' && tab !== 'home')) return;
     const refreshId = window.setInterval(() => { void loadOrders(); }, 30000);
     return () => window.clearInterval(refreshId);
   }, [authorized, tab]);
@@ -976,6 +977,9 @@ export default function Admin() {
   const storeAnalytics = buildStoreAnalytics({orders,products,messages:customerMessages,affiliateClickCounts:recentAffiliateClickCounts});
   const nowMs = Date.now();
   const urgentPendingOrders = orders.filter(o=>o.status==='pending'&&nowMs-new Date(o.created_at).getTime()>24*60*60*1000);
+  const staleConfirmedOrders = orders.filter(o=>o.status==='confirmed'&&nowMs-new Date(o.updated_at||o.created_at).getTime()>48*60*60*1000);
+  const staleShippedOrders = orders.filter(o=>o.status==='shipped'&&nowMs-new Date(o.updated_at||o.created_at).getTime()>7*24*60*60*1000);
+
   const riskReviewOrders = orders.filter(o=>o.review_status==='review'&&!o.reviewed_at);
   const expiringSellerProfiles = sellerProfiles.filter(p=>p.status==='active'&&p.subscription_status==='active'&&p.subscription_expires_at&&new Date(p.subscription_expires_at).getTime()>nowMs&&new Date(p.subscription_expires_at).getTime()<=nowMs+7*24*60*60*1000);
 
@@ -1011,6 +1015,11 @@ export default function Admin() {
             <button type="button" onClick={()=>{setTab('orders');setFilter('pending');setReviewFilter('all');}}><span>طلبات معلقة لأكثر من 24 ساعة</span><strong>{urgentPendingOrders.length}</strong><small>افتح الطلبات لمتابعتها</small></button>
             <button type="button" onClick={()=>{setTab('orders');setReviewFilter('unreviewed');setFilter('all');}}><span>طلبات تحتاج مراجعة المخاطر</span><strong>{riskReviewOrders.length}</strong><small>راجعها قبل التأكيد</small></button>
             <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>اشتراكات تنتهي خلال 7 أيام</span><strong>{expiringSellerProfiles.length}</strong><small>تابع التجديد مع البائعين</small></button>
+          </div>
+          <div className="admin-home-heading"><div><h2>متابعة مراحل التنفيذ</h2><p>تنبيهات زمنية لمتابعة الطلبات المتوقفة في كل مرحلة؛ لا تغيّر الحالة تلقائياً.</p></div></div>
+          <div className="admin-stats seller-home-stats">
+            <button type="button" onClick={()=>{setTab('orders');setFilter('confirmed');setReviewFilter('all');}}><span>مؤكدة دون شحن لأكثر من 48 ساعة</span><strong>{staleConfirmedOrders.length}</strong><small>تحقق من تجهيز الطلب وإرساله</small></button>
+            <button type="button" onClick={()=>{setTab('orders');setFilter('shipped');setReviewFilter('all');}}><span>مشحونة دون تسليم لأكثر من 7 أيام</span><strong>{staleShippedOrders.length}</strong><small>تحقق من حالة التوصيل</small></button>
           </div>
           <div className="admin-home-heading"><div><h2>الوصول السريع</h2><p>اختر القسم الذي تريد العمل فيه.</p></div></div>
           <div className="admin-shortcuts">
