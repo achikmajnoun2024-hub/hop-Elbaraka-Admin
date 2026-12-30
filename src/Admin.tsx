@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import { supabase, formatPrice } from './lib/supabase';
-import { groupSimilarQuestions } from './knowledgeGrouping.js';
+import { cleanLearningQuestion, groupSimilarQuestions } from './knowledgeGrouping.js';
 import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
 import { buildStoreAnalytics } from './storeAnalytics.js';
 import { classifyProductCategory, createCategorySlug } from './categoryRules.js';
@@ -780,7 +780,7 @@ export default function Admin() {
   const messageTerm = normalizeSearch(messageSearch);
   const learningMessages = customerMessages.filter(m=>m.intent==='assistant_handoff');
   const learningGroups = groupSimilarQuestions(learningMessages.map(m=>({
-    question:m.message.replace(/^سؤال لم يفهمه المساعد \\(مراجعة المعرفة\\):\\s*/,'').trim(),
+    question:cleanLearningQuestion(m.message),
     item:m
   }))).map(group=>({question:group.question,items:group.items}))
     .sort((x,y)=>y.items.length-x.items.length || new Date(y.items[0].created_at).getTime()-new Date(x.items[0].created_at).getTime());
