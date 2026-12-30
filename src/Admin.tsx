@@ -121,6 +121,7 @@ export default function Admin() {
   const [affiliateClickCounts, setAffiliateClickCounts] = useState<Record<string,number>>({});
   const [recentAffiliateClickCounts, setRecentAffiliateClickCounts] = useState<Record<string,number>>({});
   const [sellerRequests,setSellerRequests]=useState<any[]>([]);
+  const [sellerProfiles,setSellerProfiles]=useState<any[]>([]);
   const [sellerPrice,setSellerPrice]=useState('0');
   const [sellerDays,setSellerDays]=useState('30');
   const [ccpName,setCcpName]=useState('');
@@ -242,12 +243,14 @@ export default function Admin() {
 
 
   async function loadSellerRequests() {
-    const [r,settings]=await Promise.all([
+    const [r,settings,profiles]=await Promise.all([
       supabase!.from('seller_subscription_requests').select('id,seller_id,payment_method,payment_reference,proof_path,identity_path,status,admin_note,created_at,seller_profiles(store_name,contact_phone)').order('created_at',{ascending:false}),
-      supabase!.from('marketplace_settings').select('*').eq('id',true).maybeSingle()
+      supabase!.from('marketplace_settings').select('*').eq('id',true).maybeSingle(),
+      supabase!.from('seller_profiles').select('user_id,store_name,contact_phone,status,subscription_status,subscription_expires_at,created_at').order('created_at',{ascending:false})
     ]);
-    if(r.error||settings.error){setNotice('تعذر تحميل طلبات اشتراك البائعين.');return;}
+    if(r.error||settings.error||profiles.error){setNotice('تعذر تحميل بيانات البائعين والاشتراكات.');return;}
     setSellerRequests(r.data||[]);
+    setSellerProfiles(profiles.data||[]);
     setSellerPrice(String(settings.data?.subscription_price_dzd??0));
     setSellerDays(String(settings.data?.subscription_duration_days??30));
     setCcpName(settings.data?.ccp_account_name||'');
@@ -278,6 +281,18 @@ export default function Admin() {
       await loadSellerRequests();
     }catch(e:any){setNotice('تعذر مراجعة الطلب: '+(e?.message||'حاول مجدداً'));}
     finally{setSellerBusy(false);}
+  }
+  async function updateSellerStatus(profile:any,activate:boolean) {
+    if(sellerBusy)return;
+    if(activate&&(!profile.subscription_expires_at||new Date(profile.subscription_expires_at).getTime()<=Date.now())){
+      setNotice('انتهت مدة اشتراك هذا البائع. يجب أن يرسل طلب تجديد ويتم اعتماده أولاً.');return;
+    }
+    if(!window.confirm(activate?'إعادة تفعيل هذا المتجر؟':'إيقاف هذا المتجر مؤقتاً؟'))return;
+    setSellerBusy(true);
+    const {error}=await supabase!.from('seller_profiles').update({status:activate?'active':'suspended'}).eq('user_id',profile.user_id);
+    setSellerBusy(false);
+    setNotice(error?'تعذر تحديث حالة البائع.':activate?'تمت إعادة تفعيل المتجر.':'تم إيقاف المتجر ومنع إضافة المنتجات.');
+    if(!error)await loadSellerRequests();
   }
   async function saveMarketplaceSettings(e:FormEvent) {
     e.preventDefault();
@@ -1045,6 +1060,13 @@ export default function Admin() {
             <label className="wide">تعليمات الدفع<textarea rows={3} value={paymentInstructions} onChange={e=>setPaymentInstructions(e.target.value)}/></label>
             <div className="knowledge-actions wide"><button className="primary-button" disabled={sellerBusy}>حفظ إعدادات الاشتراك</button></div>
           </form>
+        </section>
+        <section className="knowledge-section">
+          <div className="knowledge-section-head"><div><h3>البائعون المسجلون</h3><p>{sellerProfiles.length} متجر مسجل · {sellerProfiles.filter(x=>x.status==='active'&&x.subscription_status==='active'&&x.subscription_expires_at&&new Date(x.subscription_expires_at).getTime()>Date.now()).length} اشتراك نشط</p></div><button type="button" className="secondary-button" onClick={()=>void loadSellerRequests()}>تحديث</button></div>
+          <div className="seller-admin-list">{sellerProfiles.map(p=><article className="seller-admin-request" key={p.user_id}>
+            <div className="seller-admin-request-head"><div><strong>{p.store_name}</strong><small>{p.contact_phone||'—'} · {p.subscription_expires_at?'ينتهي '+new Date(p.subscription_expires_at).toLocaleDateString('ar-DZ'):'لا يوجد تاريخ انتهاء'}</small></div><span>{p.status==='active'?'نشط':p.status==='suspended'?'موقوف':p.status==='rejected'?'مرفوض':'قيد المراجعة'} · {p.subscription_status==='active'?'اشتراك نشط':p.subscription_status==='expired'?'منتهي':p.subscription_status==='pending'?'بانتظار الدفع':p.subscription_status}</span></div>
+            {(p.status==='active'||p.status==='suspended')&&<div className="seller-admin-actions"><button type="button" className={p.status==='active'?'delete-product-button':'primary-button'} disabled={sellerBusy} onClick={()=>void updateSellerStatus(p,p.status==='suspended')}>{p.status==='active'?'إيقاف المتجر':'إعادة تفعيل المتجر'}</button></div>}
+          </article>)}{!sellerProfiles.length&&<p className="state">لا يوجد بائعون مسجلون بعد.</p>}</div>
         </section>
         <section className="knowledge-section">
           <div className="knowledge-section-head"><div><h3>طلبات الاشتراك</h3><p>{sellerRequests.filter(x=>x.status==='pending').length} طلبات تنتظر المراجعة</p></div><button className="secondary-button" type="button" onClick={()=>void loadSellerRequests()}>تحديث</button></div>
