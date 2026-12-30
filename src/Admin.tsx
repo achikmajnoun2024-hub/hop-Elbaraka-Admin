@@ -974,6 +974,11 @@ export default function Admin() {
   const visibleProducts = products.filter(p => (productKindFilter === 'all' || (p.product_type ?? 'own') === productKindFilter) && (!productTerm || [p.name_ar,p.name_fr ?? '',p.slug]
     .some(value => normalizeSearch(value).includes(productTerm))));
   const storeAnalytics = buildStoreAnalytics({orders,products,messages:customerMessages,affiliateClickCounts:recentAffiliateClickCounts});
+  const nowMs = Date.now();
+  const urgentPendingOrders = orders.filter(o=>o.status==='pending'&&nowMs-new Date(o.created_at).getTime()>24*60*60*1000);
+  const riskReviewOrders = orders.filter(o=>o.review_status==='review'&&!o.reviewed_at);
+  const expiringSellerProfiles = sellerProfiles.filter(p=>p.status==='active'&&p.subscription_status==='active'&&p.subscription_expires_at&&new Date(p.subscription_expires_at).getTime()>nowMs&&new Date(p.subscription_expires_at).getTime()<=nowMs+7*24*60*60*1000);
+
   const messageStatusNames:Record<CustomerMessage['status'],string>={new:'جديدة',in_progress:'قيد المعالجة',resolved:'تم الحل'};
   const statusNames: Record<Order['status'], string> = {
     pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
@@ -1001,6 +1006,12 @@ export default function Admin() {
           <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
           <div className="admin-home-heading"><div><h2>مركز متابعة البائعين</h2><p>أهم المهام التي تحتاج إلى مراجعتك، وتتحدث تلقائياً أثناء فتح لوحة الإدارة.</p></div><button type="button" className="secondary-button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}>فتح إدارة البائعين</button></div>
           <div className="admin-stats seller-home-stats"><div><span>اشتراكات تنتظر المراجعة</span><strong>{sellerRequests.filter(r=>r.status==='pending').length}</strong></div><div><span>منتجات بائعين تنتظر النشر</span><strong>{products.filter(p=>Boolean(p.seller_id)&&!p.is_published).length}</strong></div><div><span>متاجر باشتراك نشط</span><strong>{sellerProfiles.filter(p=>p.status==='active'&&p.subscription_status==='active'&&p.subscription_expires_at&&new Date(p.subscription_expires_at).getTime()>Date.now()).length}</strong></div><div><span>متاجر موقوفة</span><strong>{sellerProfiles.filter(p=>p.status==='suspended').length}</strong></div></div>
+          <div className="admin-home-heading"><div><h2>قائمة المتابعة ذات الأولوية</h2><p>يرتب النظام الحالات التي قد تحتاج تدخلك، دون تغيير الطلبات أو الاشتراكات تلقائياً.</p></div></div>
+          <div className="admin-stats seller-home-stats">
+            <button type="button" onClick={()=>{setTab('orders');setFilter('pending');setReviewFilter('all');}}><span>طلبات معلقة لأكثر من 24 ساعة</span><strong>{urgentPendingOrders.length}</strong><small>افتح الطلبات لمتابعتها</small></button>
+            <button type="button" onClick={()=>{setTab('orders');setReviewFilter('unreviewed');setFilter('all');}}><span>طلبات تحتاج مراجعة المخاطر</span><strong>{riskReviewOrders.length}</strong><small>راجعها قبل التأكيد</small></button>
+            <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>اشتراكات تنتهي خلال 7 أيام</span><strong>{expiringSellerProfiles.length}</strong><small>تابع التجديد مع البائعين</small></button>
+          </div>
           <div className="admin-home-heading"><div><h2>الوصول السريع</h2><p>اختر القسم الذي تريد العمل فيه.</p></div></div>
           <div className="admin-shortcuts">
             <button type="button" onClick={()=>setTab('products')}><span>▦</span><strong>إدارة المنتجات</strong><small>إضافة وتعديل المنتجات ومتابعة مخزونها</small><b>فتح القسم ←</b></button>
