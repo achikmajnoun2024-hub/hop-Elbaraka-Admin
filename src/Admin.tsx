@@ -316,7 +316,7 @@ export default function Admin() {
     }
     if(!window.confirm(activate?'إعادة تفعيل هذا المتجر؟':'إيقاف هذا المتجر مؤقتاً؟'))return;
     setSellerBusy(true);
-    const {error}=await supabase!.from('seller_profiles').update({status:activate?'active':'suspended'}).eq('user_id',profile.user_id);
+    const {error}=await supabase!.rpc('admin_set_seller_status',{p_seller_id:profile.user_id,p_status:activate?'active':'suspended'});
     setSellerBusy(false);
     setNotice(error?'تعذر تحديث حالة البائع.':activate?'تمت إعادة تفعيل المتجر.':'تم إيقاف المتجر ومنع إضافة المنتجات.');
     if(!error)await loadSellerRequests();
