@@ -101,6 +101,7 @@ export default function Admin() {
   const [messageSearch, setMessageSearch] = useState('');
   const [productSearch, setProductSearch] = useState('');
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [messageUpdatingId, setMessageUpdatingId] = useState<string | null>(null);
   const [productWizardOpen, setProductWizardOpen] = useState(false);
   const [productStep, setProductStep] = useState(0);
   const [productTypeChosen, setProductTypeChosen] = useState(false);
@@ -372,12 +373,16 @@ export default function Admin() {
     finally { setKnowledgeBusy(false); }
   }
   async function updateCustomerMessage(id:string,status:CustomerMessage['status']) {
+    if (messageUpdatingId) return;
+    setMessageUpdatingId(id);
     try {
       const { data, error } = await supabase!.from('customer_messages').update({status,updated_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();
       setNotice(error || !data ? 'لم يتم تأكيد تحديث حالة الرسالة. ربما لم تعد موجودة أو لا توجد صلاحية.' : 'تم تحديث حالة الرسالة.');
       if(!error && data) await loadCustomerMessages();
     } catch {
       setNotice('انقطع الاتصال أثناء تحديث الرسالة. حدّث القائمة للتحقق من حالتها.');
+    } finally {
+      setMessageUpdatingId(null);
     }
   }
   async function loadOrders() {
@@ -408,6 +413,13 @@ export default function Admin() {
   useEffect(() => {
     if (!authorized || tab !== 'orders') return;
     const refreshId = window.setInterval(() => { void loadOrders(); }, 30000);
+    return () => window.clearInterval(refreshId);
+  }, [authorized, tab]);
+
+  // Refresh the customer inbox and its unread counter while it is open.
+  useEffect(() => {
+    if (!authorized || tab !== 'messages') return;
+    const refreshId = window.setInterval(() => { void loadCustomerMessages(); }, 30000);
     return () => window.clearInterval(refreshId);
   }, [authorized, tab]);
 
@@ -836,7 +848,7 @@ export default function Admin() {
           <div className="order-card-head"><strong>{m.customer_name?.trim()||'زبون بدون اسم'}</strong><span>{new Date(m.created_at).toLocaleString('ar-DZ')}</span></div>
           <p className="customer-message-body">{m.message}</p>
           <div className="customer-message-meta"><span>الهاتف: {m.customer_phone ? <a href={`tel:${m.customer_phone}`}>{m.customer_phone}</a> : 'لم يترك رقم هاتف'}</span><span>المصدر: مساعد المتجر</span></div>
-          <div className="order-card-foot"><strong>{messageStatusNames[m.status]}</strong><select aria-label="تغيير حالة الرسالة" value={m.status} onChange={e=>void updateCustomerMessage(m.id,e.target.value as CustomerMessage['status'])}><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
+          <div className="order-card-foot"><strong>{messageStatusNames[m.status]}</strong><select aria-label="تغيير حالة الرسالة" disabled={messageUpdatingId!==null} value={m.status} onChange={e=>void updateCustomerMessage(m.id,e.target.value as CustomerMessage['status'])}><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div>
         </article>)}{!visibleMessages.length&&<p className="state">لا توجد رسائل في هذا التصنيف.</p>}</div>
       </section> : tab==='analytics' ? <section className="admin-panel analytics-center">
         <div className="knowledge-intro"><div><span className="eyebrow">BARAKA INTELLIGENCE</span><h2>التحليلات الذكية</h2><p>قراءة تشغيلية لآخر 30 يوماً من الطلبات والرسائل والمخزون. الأرقام مبنية على بيانات المتجر المحمّلة ولا تتضمن تخمينات.</p></div><button type="button" className="secondary-button" onClick={()=>{void loadProducts();void loadOrders();void loadCustomerMessages();}}>تحديث البيانات</button></div>
