@@ -9,3 +9,7 @@ const allowedTransitions = Object.freeze({
 export function canTransitionOrderStatus(current, next) {
   return current === next || (allowedTransitions[current] ?? []).includes(next);
 }
+
+export function canConfirmOrder(reviewStatus, reviewedAt, reviewedBy) {
+  return reviewStatus !== 'review' || Boolean(reviewedAt && reviewedBy);
+}
