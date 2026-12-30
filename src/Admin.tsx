@@ -78,7 +78,7 @@ export default function Admin() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState('');
-  const [tab, setTab] = useState<'products'|'orders'|'messages'|'knowledge'|'analytics'>('products');
+  const [tab, setTab] = useState<'home'|'products'|'orders'|'messages'|'knowledge'|'analytics'>('home');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories,setCategories]=useState<{id:string;name_ar:string;slug:string;sort_order:number;is_active:boolean}[]>([]);
   const [categoryName,setCategoryName]=useState('');
@@ -690,13 +690,34 @@ export default function Admin() {
     pending: 'قيد الانتظار', confirmed: 'مؤكد', shipped: 'تم الشحن',
     delivered: 'تم التسليم', cancelled: 'ملغى',
   };
-  return <main className="admin-shell" dir="rtl">
-    <header className="admin-top"><a href={storeUrl} className="brand"><span className="brand-mark">ب</span><span>إدارة متجر البركة<small>{email}</small></span></a><button className="secondary-button" onClick={logout}>تسجيل الخروج</button></header>
-    <div className="admin-wrap"><div className="admin-title"><div><span className="eyebrow">لوحة التحكم</span><h1>مرحباً بك في إدارة المتجر</h1><p>تحكم في منتجاتك وطلبات الزبائن من مكان واحد.</p></div><a className="secondary-button" href={storeUrl}>عرض المتجر</a></div>
-      <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
-      <nav className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>المنتجات</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>الطلبات</button><button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages()}}>رسائل الزبائن {customerMessages.filter(m=>m.status==='new').length>0&&<span className="tab-count">{customerMessages.filter(m=>m.status==='new').length}</span>}</button><button className={tab==='knowledge'?'active':''} onClick={()=>{setTab('knowledge');void loadAssistantKnowledge()}}>معرفة المساعد</button><button className={tab==='analytics'?'active':''} onClick={()=>setTab('analytics')}>التحليلات الذكية</button></nav>
-      {notice && <p className="admin-notice">{notice}</p>}
-      {tab==='products' ? <section className="admin-panel">
+  return <main className="admin-shell admin-shell-modern" dir="rtl">
+    <header className="admin-top"><a href={storeUrl} className="brand"><span className="brand-mark">ب</span><span>إدارة متجر البركة<small>{email}</small></span></a><div className="admin-top-actions"><a className="secondary-button" href={storeUrl}>عرض المتجر</a><button className="secondary-button" onClick={logout}>تسجيل الخروج</button></div></header>
+    <div className="admin-layout">
+      <aside className="admin-sidebar" aria-label="التنقل في لوحة الإدارة">
+        <div className="admin-sidebar-label">القائمة الرئيسية</div>
+        <button className={tab==='home'?'active':''} onClick={()=>setTab('home')}><span>⌂</span>الرئيسية</button>
+        <button className={tab==='products'?'active':''} onClick={()=>{setTab('products');setSelectedProductId(null);}}><span>▦</span>المنتجات</button>
+        <button className={tab==='orders'?'active':''} onClick={()=>{setTab('orders');setSelectedProductId(null);}}><span>▤</span>الطلبات</button>
+        <button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages();}}><span>✉</span>رسائل الزبائن{customerMessages.filter(m=>m.status==='new').length>0&&<b className="sidebar-count">{customerMessages.filter(m=>m.status==='new').length}</b>}</button>
+        <div className="admin-sidebar-label admin-sidebar-secondary">أدوات المتجر</div>
+        <button className={tab==='knowledge'?'active':''} onClick={()=>{setTab('knowledge');void loadAssistantKnowledge();}}><span>✧</span>معرفة المساعد</button>
+        <button className={tab==='analytics'?'active':''} onClick={()=>setTab('analytics')}><span>▥</span>التحليلات</button>
+        <div className="admin-sidebar-footer"><span className="sidebar-status-dot"></span>نظام إدارة متجر البركة</div>
+      </aside>
+      <div className="admin-wrap">
+        <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
+        {notice && <p className="admin-notice">{notice}</p>}
+        {tab==='home' ? <section className="admin-home">
+          <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
+          <div className="admin-home-heading"><div><h2>الوصول السريع</h2><p>اختر القسم الذي تريد العمل فيه.</p></div></div>
+          <div className="admin-shortcuts">
+            <button type="button" onClick={()=>setTab('products')}><span>▦</span><strong>إدارة المنتجات</strong><small>إضافة وتعديل المنتجات ومتابعة مخزونها</small><b>فتح القسم ←</b></button>
+            <button type="button" onClick={()=>setTab('orders')}><span>▤</span><strong>طلبات الزبائن</strong><small>متابعة الطلبات وتحديث حالتها</small><b>فتح القسم ←</b></button>
+            <button type="button" onClick={()=>{setTab('messages');void loadCustomerMessages();}}><span>✉</span><strong>رسائل الزبائن</strong><small>الرسائل التي تنتظر المتابعة</small><b>فتح القسم ←</b></button>
+            <button type="button" onClick={()=>{setTab('knowledge');void loadAssistantKnowledge();}}><span>✧</span><strong>معرفة المساعد</strong><small>إدارة الأسئلة والإجابات المعتمدة</small><b>فتح القسم ←</b></button>
+            <button type="button" onClick={()=>setTab('analytics')}><span>▥</span><strong>التحليلات</strong><small>مؤشرات الأداء وحركة المتجر</small><b>فتح القسم ←</b></button>
+          </div>
+        </section> : tab==='products' ? <section className="admin-panel">
         <div className="admin-list-heading"><div><h2 className="subheading">إدارة المنتجات</h2><p className="panel-subtitle">أضف المنتجات وعدّل بياناتها وروابط صفحاتها.</p></div><button type="button" className="primary-button" onClick={()=>{resetDraft();setProductWizardOpen(true);setProductStep(0);}}>＋ إضافة منتج جديد</button></div>
         {productWizardOpen&&<section className="product-wizard" aria-label="معالج إضافة المنتج">
           <div className="wizard-heading"><div><span className="eyebrow">{editing?'تعديل منتج':'منتج جديد'}</span><h2>{['اختر نوع المنتج','المعلومات الأساسية','وصف المنتج',draft.product_type==='affiliate'?'رابط الإحالة والسعر':'السعر والمخزون','صور المنتج','المراجعة والنشر'][productStep]}</h2></div><button type="button" className="secondary-button" onClick={resetDraft}>إغلاق</button></div>
@@ -795,6 +816,7 @@ export default function Admin() {
           <div className="knowledge-entry-list">{visibleKnowledge.map(item=><article className="knowledge-entry" key={item.id}><div className="knowledge-entry-head"><div><span className="knowledge-category">{item.category}</span><h4>{item.title}</h4></div><span className={item.is_active?'knowledge-live':'knowledge-draft'}>{item.is_active?'منشورة':'مسودة'}</span></div><p>{item.answer}</p>{item.question_patterns.length>0&&<small>عبارات البحث: {item.question_patterns.join(' · ')}</small>}<div className="knowledge-actions"><button type="button" className="secondary-button" disabled={knowledgeBusy} onClick={()=>editKnowledge(item)}>تعديل</button><button type="button" className="secondary-button" disabled={knowledgeBusy} onClick={()=>void toggleKnowledge(item)}>{item.is_active?'إيقاف النشر':'نشر'}</button><button type="button" className="delete-product-button" disabled={knowledgeBusy} onClick={()=>void deleteKnowledge(item)}>حذف</button></div></article>)}{!visibleKnowledge.length&&<p className="state">لا توجد معرفة محفوظة تطابق البحث.</p>}</div>
         </section>
       </section>}
+      </div>
     </div>
   </main>;
 }
