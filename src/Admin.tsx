@@ -5,6 +5,7 @@ import { groupSimilarQuestions } from './knowledgeGrouping.js';
 import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
 import { buildStoreAnalytics } from './storeAnalytics.js';
 import { classifyProductCategory, createCategorySlug } from './categoryRules.js';
+import { preserveAutoHiddenForStock } from './productVisibility.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -490,12 +491,13 @@ export default function Admin() {
       setNotice('راجع الاسم والسعر والمخزون وسعر التخفيض.'); return;
     }
     setBusy(true); setNotice('');
+    const existingProduct = editing ? products.find(product => product.id === editing) : null;
     const payload = {
       name_ar: draft.name_ar.trim(), name_fr: draft.name_fr.trim() || null,
       description_ar: draft.description_ar.trim() || null, description_fr: draft.description_fr.trim() || null,
       price_dzd: price, compare_at_price_dzd: compare, stock_quantity: stock,
       category_id: draft.category_id || classifyProductCategory(draft.name_ar+' '+draft.description_ar,categories),
-      auto_hidden_for_stock: false,
+      auto_hidden_for_stock: preserveAutoHiddenForStock(existingProduct),
       is_published: draft.is_published, image_urls: draft.image_urls,
       product_type: draft.product_type,
       affiliate_url: draft.product_type === 'affiliate' ? draft.affiliate_url.trim() : null,
