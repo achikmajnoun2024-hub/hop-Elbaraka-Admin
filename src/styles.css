@@ -751,3 +751,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .admin-login-card .primary-button:hover{background:#d91832}
 .admin-login-card .back-link{color:#777b85}
 .admin-login-card a.back-link{color:#e51e38;font-weight:700}
+
+.seller-admin-panel{display:grid;gap:20px}
+.seller-admin-list{display:grid;gap:12px}
+.seller-admin-request{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.seller-admin-request-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.seller-admin-request-head>div{display:grid;gap:4px}
+.seller-admin-request-head small{color:var(--muted);font-size:11px}
+.seller-admin-request-head>span{padding:6px 10px;border-radius:30px;background:var(--soft);font-size:11px;font-weight:800}
+.seller-admin-docs,.seller-admin-actions{display:flex;flex-wrap:wrap;gap:8px}
+.seller-admin-actions{padding-top:8px;border-top:1px solid var(--line)}
