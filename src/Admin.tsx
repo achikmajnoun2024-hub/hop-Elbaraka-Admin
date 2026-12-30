@@ -86,7 +86,7 @@ export default function Admin() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState('');
-  const [tab, setTab] = useState<'home'|'products'|'orders'|'messages'|'knowledge'|'analytics'>('home');
+  const [tab, setTab] = useState<'home'|'products'|'orders'|'messages'|'knowledge'|'analytics'|'sellers'>('home');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories,setCategories]=useState<{id:string;name_ar:string;slug:string;sort_order:number;is_active:boolean}[]>([]);
   const [categoryName,setCategoryName]=useState('');
@@ -120,6 +120,13 @@ export default function Admin() {
   const [productKindFilter, setProductKindFilter] = useState<'all'|'own'|'affiliate'>('all');
   const [affiliateClickCounts, setAffiliateClickCounts] = useState<Record<string,number>>({});
   const [recentAffiliateClickCounts, setRecentAffiliateClickCounts] = useState<Record<string,number>>({});
+  const [sellerRequests,setSellerRequests]=useState<any[]>([]);
+  const [sellerPrice,setSellerPrice]=useState('0');
+  const [sellerDays,setSellerDays]=useState('30');
+  const [ccpName,setCcpName]=useState('');
+  const [ccpNumber,setCcpNumber]=useState('');
+  const [paymentInstructions,setPaymentInstructions]=useState('');
+  const [sellerBusy,setSellerBusy]=useState(false);
 
   async function verifyAdmin() {
     if (!supabase) {
