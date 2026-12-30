@@ -395,6 +395,30 @@ export default function Admin() {
       setMessageUpdatingId(null);
     }
   }
+  async function resolveCustomerMessages(ids:string[]) {
+    const pendingIds = [...new Set(ids)].filter(Boolean);
+    if (!pendingIds.length || messageUpdatingId) return;
+    setMessageUpdatingId('bulk');
+    try {
+      const { data, error } = await supabase!.from('customer_messages')
+        .update({status:'resolved',updated_at:new Date().toISOString()})
+        .in('id',pendingIds).select('id');
+      if (error) {
+        setNotice('تعذر تعليم مجموعة الأسئلة كمراجعة. حدّث القائمة للتحقق من حالتها.');
+      } else if ((data ?? []).length !== pendingIds.length) {
+        setNotice('تم تحديث بعض الأسئلة فقط؛ حدّث القائمة للتحقق من البقية.');
+        await loadCustomerMessages();
+      } else {
+        setNotice('تم تعليم جميع أسئلة المجموعة كمراجعة.');
+        await loadCustomerMessages();
+      }
+    } catch {
+      setNotice('انقطع الاتصال أثناء مراجعة مجموعة الأسئلة. حدّث القائمة للتحقق من حالتها.');
+    } finally {
+      setMessageUpdatingId(null);
+    }
+  }
+
   async function loadOrders() {
     try {
       const rows: Order[] = [];
@@ -884,7 +908,7 @@ export default function Admin() {
         <div className="knowledge-intro"><div><span className="eyebrow">BARAKA INTELLIGENCE</span><h2>مركز معرفة المساعد</h2><p>راجع الأسئلة التي لم يفهمها المساعد، اجمع المتكرر منها، ثم أنشئ إجابات معتمدة. لا تُنشر أي إجابة تلقائياً.</p></div><div className="knowledge-summary"><strong>{learningMessages.length}</strong><span>سؤال غير مفهوم</span><strong>{learningGroups.length}</strong><span>مجموعة أسئلة</span><strong>{assistantKnowledge.filter(k=>k.is_active).length}</strong><span>معرفة منشورة</span></div></div>
         <section className="knowledge-section">
           <div className="knowledge-section-head"><div><h3>الأسئلة التي تحتاج مراجعة</h3><p>الأسئلة المرسلة بموافقة الزبون بعد إخفاء بيانات الاتصال.</p></div><button className="secondary-button" type="button" onClick={()=>void loadCustomerMessages()}>تحديث الأسئلة</button></div>
-          <div className="knowledge-question-list">{learningGroups.map(group=><article className="knowledge-question" key={normalizeSearch(group.question)}><div><span className="knowledge-count">{group.items.length} {group.items.length===1?'مرة':'مرات'}</span><span className="knowledge-date">{new Date(group.items[0].created_at).toLocaleDateString('ar-DZ')}</span></div><p>{group.question}</p><small>{group.items.length>1?'مجموعة أسئلة متشابهة تقريبياً · ':''}{group.items.filter(x=>x.status==='resolved').length} تمت مراجعتها · {group.items.filter(x=>x.status!=='resolved').length} بانتظار المراجعة</small><div className="knowledge-actions"><button type="button" className="primary-button" onClick={()=>startKnowledgeFromQuestion(group.question)}>إنشاء إجابة لهذه المسألة</button>{group.items.some(x=>x.status!=='resolved')&&<button type="button" className="secondary-button" onClick={()=>void Promise.all(group.items.filter(x=>x.status!=='resolved').map(x=>updateCustomerMessage(x.id,'resolved')))}>تعليم كمراجع</button>}</div></article>)}{!learningGroups.length&&<p className="state">لا توجد أسئلة غير مفهومة مسجلة حتى الآن. ستظهر هنا فقط الأسئلة التي وافق أصحابها على مشاركتها لتحسين المساعد.</p>}</div>
+          <div className="knowledge-question-list">{learningGroups.map(group=><article className="knowledge-question" key={normalizeSearch(group.question)}><div><span className="knowledge-count">{group.items.length} {group.items.length===1?'مرة':'مرات'}</span><span className="knowledge-date">{new Date(group.items[0].created_at).toLocaleDateString('ar-DZ')}</span></div><p>{group.question}</p><small>{group.items.length>1?'مجموعة أسئلة متشابهة تقريبياً · ':''}{group.items.filter(x=>x.status==='resolved').length} تمت مراجعتها · {group.items.filter(x=>x.status!=='resolved').length} بانتظار المراجعة</small><div className="knowledge-actions"><button type="button" className="primary-button" onClick={()=>startKnowledgeFromQuestion(group.question)}>إنشاء إجابة لهذه المسألة</button>{group.items.some(x=>x.status!=='resolved')&&<button type="button" className="secondary-button" disabled={messageUpdatingId!==null} onClick={()=>void resolveCustomerMessages(group.items.filter(x=>x.status!=='resolved').map(x=>x.id))}>تعليم كمراجع</button>}</div></article>)}{!learningGroups.length&&<p className="state">لا توجد أسئلة غير مفهومة مسجلة حتى الآن. ستظهر هنا فقط الأسئلة التي وافق أصحابها على مشاركتها لتحسين المساعد.</p>}</div>
         </section>
         <section className="knowledge-section">
           <div className="knowledge-section-head"><div><h3>{editingKnowledgeId?'تعديل معرفة':'إضافة معرفة جديدة'}</h3><p>يمكن للمساعد اقتراح مسودة من إجابة معتمدة أو بيانات منتج حقيقية؛ راجعها دائماً قبل الحفظ والنشر.</p></div>{editingKnowledgeId&&<button type="button" className="secondary-button" onClick={()=>{setEditingKnowledgeId(null);setKnowledgeDraft(emptyKnowledge);}}>إلغاء التعديل</button>}</div>
