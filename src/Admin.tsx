@@ -343,9 +343,9 @@ export default function Admin() {
       const { data:{user} } = await supabase!.auth.getUser();
       const payload = { title:knowledgeDraft.title.trim(), category:knowledgeDraft.category.trim(), question_patterns:patterns, answer:knowledgeDraft.answer.trim(), is_active:knowledgeDraft.is_active, updated_at:new Date().toISOString(), ...(editingKnowledgeId?{}:{created_by:user?.id??null}) };
       const result = editingKnowledgeId
-        ? await supabase!.from('assistant_knowledge').update(payload).eq('id',editingKnowledgeId)
-        : await supabase!.from('assistant_knowledge').insert(payload);
-      if (result.error) { setNotice('لم يتم حفظ المعرفة. تحقق من الاتصال والبيانات.'); return; }
+        ? await supabase!.from('assistant_knowledge').update(payload).eq('id',editingKnowledgeId).select('id').maybeSingle()
+        : await supabase!.from('assistant_knowledge').insert(payload).select('id').single();
+      if (result.error || !result.data) { setNotice('لم يتم تأكيد حفظ المعرفة. ربما لم تعد موجودة أو توجد مشكلة اتصال أو صلاحيات.'); return; }
       setNotice(knowledgeDraft.is_active?'تم حفظ المعرفة ونشرها في قاعدة المعرفة.':'تم حفظ المعرفة كمسودة ولم تُنشر للزبائن.');
       setKnowledgeDraft(emptyKnowledge); setEditingKnowledgeId(null); await loadAssistantKnowledge();
     } catch {
@@ -355,8 +355,8 @@ export default function Admin() {
   async function toggleKnowledge(item:AssistantKnowledge) {
     setKnowledgeBusy(true);
     try {
-      const {error} = await supabase!.from('assistant_knowledge').update({is_active:!item.is_active,updated_at:new Date().toISOString()}).eq('id',item.id);
-      if(error) setNotice('تعذر تغيير حالة نشر المعرفة.');
+      const {data,error} = await supabase!.from('assistant_knowledge').update({is_active:!item.is_active,updated_at:new Date().toISOString()}).eq('id',item.id).select('id').maybeSingle();
+      if(error || !data) setNotice('لم يتم تأكيد تغيير حالة نشر المعرفة. ربما لم تعد موجودة أو لا توجد صلاحية.');
       else { setNotice(item.is_active?'تم إيقاف نشر المعرفة.':'تم نشر المعرفة.'); await loadAssistantKnowledge(); }
     } catch { setNotice('انقطع الاتصال أثناء تغيير حالة النشر.'); }
     finally { setKnowledgeBusy(false); }
@@ -365,17 +365,17 @@ export default function Admin() {
     if(!window.confirm('هل تريد حذف هذه المعرفة نهائياً؟')) return;
     setKnowledgeBusy(true);
     try {
-      const {error} = await supabase!.from('assistant_knowledge').delete().eq('id',item.id);
-      if(error) setNotice('تعذر حذف المعرفة.');
+      const {data,error} = await supabase!.from('assistant_knowledge').delete().eq('id',item.id).select('id').maybeSingle();
+      if(error || !data) setNotice('لم يتم تأكيد حذف المعرفة. ربما حُذفت مسبقاً أو لا توجد صلاحية.');
       else { setNotice('تم حذف المعرفة.'); if(editingKnowledgeId===item.id){setEditingKnowledgeId(null);setKnowledgeDraft(emptyKnowledge);} await loadAssistantKnowledge(); }
     } catch { setNotice('انقطع الاتصال أثناء حذف المعرفة.'); }
     finally { setKnowledgeBusy(false); }
   }
   async function updateCustomerMessage(id:string,status:CustomerMessage['status']) {
     try {
-      const { error } = await supabase!.from('customer_messages').update({status,updated_at:new Date().toISOString()}).eq('id',id);
-      setNotice(error ? 'تعذر تحديث حالة الرسالة.' : 'تم تحديث حالة الرسالة.');
-      if(!error) await loadCustomerMessages();
+      const { data, error } = await supabase!.from('customer_messages').update({status,updated_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();
+      setNotice(error || !data ? 'لم يتم تأكيد تحديث حالة الرسالة. ربما لم تعد موجودة أو لا توجد صلاحية.' : 'تم تحديث حالة الرسالة.');
+      if(!error && data) await loadCustomerMessages();
     } catch {
       setNotice('انقطع الاتصال أثناء تحديث الرسالة. حدّث القائمة للتحقق من حالتها.');
     }
