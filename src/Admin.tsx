@@ -127,6 +127,8 @@ export default function Admin() {
   const [ccpName,setCcpName]=useState('');
   const [ccpNumber,setCcpNumber]=useState('');
   const [paymentInstructions,setPaymentInstructions]=useState('');
+  const [postalAccountDetails,setPostalAccountDetails]=useState('');
+  const [bankAccountDetails,setBankAccountDetails]=useState('');
   const [sellerBusy,setSellerBusy]=useState(false);
 
   async function verifyAdmin() {
@@ -256,6 +258,8 @@ export default function Admin() {
     setCcpName(settings.data?.ccp_account_name||'');
     setCcpNumber(settings.data?.ccp_account_number||'');
     setPaymentInstructions(settings.data?.payment_instructions||'');
+    setPostalAccountDetails(settings.data?.postal_account_details||'');
+    setBankAccountDetails(settings.data?.bank_account_details||'');
   }
   async function openSellerDocument(path:string) {
     const popup=window.open('about:blank','_blank');
@@ -301,7 +305,7 @@ export default function Admin() {
     const price=Number(sellerPrice),days=Number(sellerDays);
     if(!Number.isInteger(price)||price<0||!Number.isInteger(days)||days<1||days>3650){setNotice('تحقق من سعر الاشتراك ومدته.');return;}
     setSellerBusy(true);
-    const {error}=await supabase!.from('marketplace_settings').update({subscription_price_dzd:price,subscription_duration_days:days,ccp_account_name:ccpName.trim()||null,ccp_account_number:ccpNumber.trim()||null,payment_instructions:paymentInstructions.trim()||null,updated_at:new Date().toISOString()}).eq('id',true);
+    const {error}=await supabase!.from('marketplace_settings').update({subscription_price_dzd:price,subscription_duration_days:days,ccp_account_name:ccpName.trim()||null,ccp_account_number:ccpNumber.trim()||null,payment_instructions:paymentInstructions.trim()||null,postal_account_details:postalAccountDetails.trim()||null,bank_account_details:bankAccountDetails.trim()||null,updated_at:new Date().toISOString()}).eq('id',true);
     setSellerBusy(false);
     setNotice(error?'تعذر حفظ إعدادات الاشتراك.':'تم حفظ إعدادات الاشتراك وبيانات CCP.');
     if(!error)await loadSellerRequests();
@@ -1050,6 +1054,8 @@ export default function Admin() {
             <label>مدة الاشتراك بالأيام<input type="number" min="1" max="3650" value={sellerDays} onChange={e=>setSellerDays(e.target.value)}/></label>
             <label>اسم صاحب الحساب<input value={ccpName} onChange={e=>setCcpName(e.target.value)}/></label>
             <label>رقم الحساب / CCP / RIB<input value={ccpNumber} onChange={e=>setCcpNumber(e.target.value)}/></label>
+            <label className="wide">بيانات التحويل البريدي<textarea rows={3} value={postalAccountDetails} onChange={e=>setPostalAccountDetails(e.target.value)} placeholder="رقم الحساب، المفتاح، اسم صاحب الحساب..."/></label>
+            <label className="wide">بيانات التحويل البنكي<textarea rows={3} value={bankAccountDetails} onChange={e=>setBankAccountDetails(e.target.value)} placeholder="اسم البنك، رقم الحساب أو RIB، اسم صاحب الحساب..."/></label>
             <label className="wide">تعليمات الدفع<textarea rows={3} value={paymentInstructions} onChange={e=>setPaymentInstructions(e.target.value)}/></label>
             <div className="knowledge-actions wide"><button className="primary-button" disabled={sellerBusy}>حفظ إعدادات الاشتراك</button></div>
           </form>
