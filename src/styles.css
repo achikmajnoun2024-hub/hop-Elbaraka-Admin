@@ -415,3 +415,66 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .admin-shortcuts>button>span{margin-bottom:9px}
 }
 @media(max-width:380px){.admin-shell-modern .brand{font-size:13px;gap:7px}.admin-shell-modern .brand-mark{width:35px;height:35px;flex-basis:35px}.admin-shell-modern .brand small{font-size:9px}.admin-top-actions .secondary-button{padding-inline:7px}}
+
+
+/* Responsive collision fixes: header, navigation and dense content */
+.admin-shell-modern,
+.admin-shell-modern *{min-width:0}
+.admin-shell-modern .admin-top{gap:12px}
+.admin-shell-modern .brand{flex:1 1 auto;min-width:0}
+.admin-shell-modern .brand>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.admin-shell-modern .admin-top-actions{flex:0 0 auto;min-width:0}
+.admin-shell-modern .admin-layout>*{min-width:0}
+.admin-shell-modern .admin-wrap{overflow-wrap:anywhere}
+.admin-shell-modern .admin-title,
+.admin-shell-modern .knowledge-intro,
+.admin-shell-modern .knowledge-section-head,
+.admin-shell-modern .wizard-heading{min-width:0;flex-wrap:wrap}
+.admin-shell-modern .admin-panel,
+.admin-shell-modern .admin-home,
+.admin-shell-modern .admin-shortcuts,
+.admin-shell-modern .admin-stats{min-width:0}
+.admin-shell-modern .admin-shortcuts>button{min-width:0;overflow-wrap:anywhere}
+.admin-shell-modern .admin-shortcuts>button small{overflow-wrap:anywhere}
+.admin-shell-modern .admin-sidebar{min-width:0}
+.admin-shell-modern .admin-sidebar>button{min-width:max-content}
+.admin-shell-modern .order-summary{min-width:0}
+.admin-shell-modern .order-summary>*{min-width:0}
+.admin-shell-modern .analytics-grid,
+.admin-shell-modern .analytics-columns{min-width:0}
+@media(max-width:700px){
+ .admin-shell-modern .admin-top{position:sticky;z-index:40;gap:7px}
+ .admin-shell-modern .brand{gap:7px}
+ .admin-shell-modern .brand small{max-width:34vw}
+ .admin-shell-modern .admin-top-actions{gap:5px}
+ .admin-shell-modern .admin-top-actions>*{white-space:nowrap}
+ .admin-shell-modern .admin-sidebar{width:100%;max-width:100%;padding-inline:8px}
+ .admin-shell-modern .admin-wrap{max-width:100%;padding-inline:12px}
+ .admin-shell-modern .admin-panel{width:100%;max-width:100%}
+ .admin-shell-modern .admin-shortcuts>button{width:100%}
+ .admin-shell-modern .admin-title{align-items:stretch}
+ .admin-shell-modern .admin-title>*{max-width:100%}
+ .admin-shell-modern .knowledge-intro{align-items:stretch;gap:12px}
+ .admin-shell-modern .knowledge-intro>button{width:100%}
+}
+@media(max-width:420px){
+ .admin-shell-modern .admin-top{padding-inline:8px;gap:5px}
+ .admin-shell-modern .brand{font-size:12px;gap:5px}
+ .admin-shell-modern .brand-mark{width:32px;height:32px;flex-basis:32px;border-radius:10px}
+ .admin-shell-modern .brand small{display:none}
+ .admin-shell-modern .admin-top-actions{gap:4px}
+ .admin-shell-modern .admin-top-actions .secondary-button{min-height:34px;padding:6px 7px;font-size:10px}
+ .admin-shell-modern .admin-wrap{padding-inline:9px}
+ .admin-shell-modern .admin-panel{padding:12px}
+ .admin-shell-modern .admin-stats>div{overflow:hidden}
+ .admin-shell-modern .admin-stats strong{font-size:20px;overflow-wrap:anywhere}
+ .admin-shell-modern .order-summary{grid-template-columns:auto minmax(0,1fr);gap:7px 9px}
+ .admin-shell-modern .order-summary>*{white-space:normal;overflow-wrap:anywhere}
+ .admin-shell-modern .order-summary .summary-open{justify-self:start}
+}
+@media(min-width:701px) and (max-width:1100px){
+ .admin-layout{grid-template-columns:205px minmax(0,1fr)}
+ .admin-shell-modern .admin-wrap{padding-inline:20px}
+ .admin-home .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
