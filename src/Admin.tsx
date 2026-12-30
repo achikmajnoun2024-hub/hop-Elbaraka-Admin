@@ -320,7 +320,7 @@ export default function Admin() {
     setSellerBusy(true);
     const {error}=await supabase!.from('marketplace_settings').update({subscription_price_dzd:price,subscription_duration_days:days,ccp_account_name:ccpName.trim()||null,ccp_account_number:ccpNumber.trim()||null,payment_instructions:paymentInstructions.trim()||null,postal_account_details:postalAccountDetails.trim()||null,bank_account_details:bankAccountDetails.trim()||null,updated_at:new Date().toISOString()}).eq('id',true);
     setSellerBusy(false);
-    setNotice(error?'تعذر حفظ إعدادات الاشتراك.':'تم حفظ إعدادات الاشتراك وبيانات CCP.');
+    setNotice(error?'تعذر حفظ إعدادات الاشتراك.':'تم حفظ سعر الاشتراك ومدته وبيانات التحويل.');
     if(!error)await loadSellerRequests();
   }
 
