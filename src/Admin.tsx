@@ -639,9 +639,9 @@ export default function Admin() {
     setUpdatingOrderId(order.id);
     setNotice('');
     try {
-      const { error } = await supabase!.from('orders').update({ status }).eq('id', order.id);
-      if (error) {
-        const errorMessage = error.message.toLowerCase();
+      const { data, error } = await supabase!.from('orders').update({ status }).eq('id', order.id).select('id').maybeSingle();
+      if (error || !data) {
+        const errorMessage = error?.message?.toLowerCase() ?? '';
         setNotice(errorMessage.includes('insufficient stock')
           ? 'لا يمكن إعادة فتح الطلب: المخزون الحالي لا يكفي للكمية المطلوبة.'
           : errorMessage.includes('order_status_transition_not_allowed')
