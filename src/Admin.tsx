@@ -1057,8 +1057,8 @@ export default function Admin() {
           <form className="knowledge-form" onSubmit={saveMarketplaceSettings}>
             <label>سعر الاشتراك بالدينار<input type="number" min="0" step="1" value={sellerPrice} onChange={e=>setSellerPrice(e.target.value)}/></label>
             <label>مدة الاشتراك بالأيام<input type="number" min="1" max="3650" value={sellerDays} onChange={e=>setSellerDays(e.target.value)}/></label>
-            <label>اسم صاحب حساب CCP<input value={ccpName} onChange={e=>setCcpName(e.target.value)}/></label>
-            <label>رقم حساب CCP<input value={ccpNumber} onChange={e=>setCcpNumber(e.target.value)}/></label>
+            <label>اسم صاحب الحساب<input value={ccpName} onChange={e=>setCcpName(e.target.value)}/></label>
+            <label>رقم الحساب / CCP / RIB<input value={ccpNumber} onChange={e=>setCcpNumber(e.target.value)}/></label>
             <label className="wide">تعليمات الدفع<textarea rows={3} value={paymentInstructions} onChange={e=>setPaymentInstructions(e.target.value)}/></label>
             <div className="knowledge-actions wide"><button className="primary-button" disabled={sellerBusy}>حفظ إعدادات الاشتراك</button></div>
           </form>
@@ -1074,7 +1074,7 @@ export default function Admin() {
           <div className="knowledge-section-head"><div><h3>طلبات الاشتراك</h3><p>{sellerRequests.filter(x=>x.status==='pending').length} طلبات تنتظر المراجعة</p></div><button className="secondary-button" type="button" onClick={()=>void loadSellerRequests()}>تحديث</button></div>
           <div className="seller-admin-list">{sellerRequests.map(r=><article className="seller-admin-request" key={r.id}>
             <div className="seller-admin-request-head"><div><strong>{r.seller_profiles?.store_name||'متجر دون اسم'}</strong><small>{r.seller_profiles?.contact_phone||'—'} · {new Date(r.created_at).toLocaleString('ar-DZ')}</small></div><span>{r.status==='pending'?'قيد المراجعة':r.status==='approved'?'مقبول':'مرفوض'}</span></div>
-            <p>طريقة الدفع: CCP {r.payment_reference?'· المرجع: '+r.payment_reference:''}</p>
+            <p>طريقة الدفع: {r.payment_method==='ccp'?'CCP / بريد الجزائر':r.payment_method==='postal_transfer'?'تحويل بريدي':r.payment_method==='bank_transfer'?'تحويل بنكي':r.payment_method} {r.payment_reference?'· المرجع: '+r.payment_reference:''}</p>
             <div className="seller-admin-docs"><button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.proof_path)}>فتح إثبات الدفع</button>{r.status==='pending'&&<button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.identity_path)}>فتح بطاقة الهوية</button>}</div>
             {r.admin_note&&<p>ملاحظة الإدارة: {r.admin_note}</p>}
             {r.status==='pending'&&<div className="seller-admin-actions"><button type="button" className="primary-button" disabled={sellerBusy} onClick={()=>void reviewSellerRequest(r,true)}>موافقة وتفعيل</button><button type="button" className="delete-product-button" disabled={sellerBusy} onClick={()=>void reviewSellerRequest(r,false)}>رفض الطلب</button></div>}
