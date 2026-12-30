@@ -265,14 +265,15 @@ export default function Admin() {
     if(note===null)return;
     setSellerBusy(true);
     try{
-      const {data:{user}}=await supabase!.auth.getUser();
-      const {error}=await supabase!.from('seller_subscription_requests').update({status:approved?'approved':'rejected',admin_note:note.trim()||null,reviewed_by:user?.id||null,reviewed_at:new Date().toISOString()}).eq('id',request.id);
+      const {error}=await supabase!.rpc('admin_review_seller_subscription',{
+        p_request_id:request.id,
+        p_approved:approved,
+        p_admin_note:note.trim()||null,
+        p_duration_days:Math.max(1,Number(sellerDays)||30)
+      });
       if(error)throw error;
-      const expiry=new Date(Date.now()+Math.max(1,Number(sellerDays)||30)*86400000).toISOString();
-      const profileUpdate=approved?{status:'active',subscription_status:'active',subscription_expires_at:expiry}:{status:'rejected',subscription_status:'rejected'};
-      const {error:profileError}=await supabase!.from('seller_profiles').update(profileUpdate).eq('user_id',request.seller_id);
-      if(profileError)throw profileError;
-      await supabase!.storage.from('seller-private-documents').remove(approved?[request.identity_path]:[request.identity_path,request.proof_path]);
+      const {error:cleanupError}=await supabase!.storage.from('seller-private-documents').remove(approved?[request.identity_path]:[request.identity_path,request.proof_path]);
+      if(cleanupError)setNotice('تم تحديث الاشتراك، لكن تعذر حذف وثيقة الهوية تلقائياً. أعد المحاولة من التخزين الخاص.');
       setNotice(approved?'تمت الموافقة وتفعيل المتجر والاشتراك.':'تم رفض الطلب.');
       await loadSellerRequests();
     }catch(e:any){setNotice('تعذر مراجعة الطلب: '+(e?.message||'حاول مجدداً'));}
@@ -966,7 +967,7 @@ export default function Admin() {
         <div className="admin-sidebar-footer"><span className="sidebar-status-dot"></span>نظام إدارة متجر البركة</div>
       </aside>
       <div className="admin-wrap">
-        <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':tab==='sellers'?'إدارة البائعين والاشتراكات':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':tab==='sellers'?'البائعون والاشتراكات':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
+        <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':tab==='sellers'?'إدارة البائعين والاشتراكات':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':tab==='sellers'?'البائعون والاشتراكات':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':tab==='sellers'?'إدارة ملفات البائعين ومراجعة الدفع والهوية وتفعيل الاشتراكات.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
         {notice && <p className="admin-notice">{notice}</p>}
         {tab==='home' ? <section className="admin-home">
           <div className="admin-stats"><div><span>كل المنتجات</span><strong>{products.length}</strong></div><div><span>كل الطلبات</span><strong>{orders.length}</strong></div><div><span>طلبات جديدة</span><strong>{orders.filter(o=>o.status==='pending').length}</strong></div><div><span>رسائل غير معالجة</span><strong>{customerMessages.filter(m=>m.status==='new').length}</strong></div></div>
