@@ -18,7 +18,7 @@ alias('دفع نخلص خلاص paiement payment pay', 'payment');
 alias('نهار ايام يوم jours days jour', 'day');
 
 export function cleanLearningQuestion(value) {
-  return String(value ?? '').replace(/^سؤال لم يفهمه المساعد \\(مراجعة المعرفة\\):\\s*/,'').trim();
+  return String(value ?? '').replace(/^سؤال لم يفهمه المساعد \(مراجعة المعرفة\):\s*/,'').trim();
 }
 
 export function normalizeQuestionForGrouping(value) {
