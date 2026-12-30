@@ -259,7 +259,7 @@ export default function Admin() {
         }
       }
       if (auxiliaryLoadWarnings.length) setNotice(auxiliaryLoadWarnings.join(' '));
-      const clickRows: { product_id: string; created_at: string }[] = []
+      const clickRows: { product_id: string; clicked_at: string }[] = []
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase!.from('affiliate_clicks').select('product_id,clicked_at')
           .range(offset, offset + 499);
