@@ -761,3 +761,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .seller-admin-request-head>span{padding:6px 10px;border-radius:30px;background:var(--soft);font-size:11px;font-weight:800}
 .seller-admin-docs,.seller-admin-actions{display:flex;flex-wrap:wrap;gap:8px}
 .seller-admin-actions{padding-top:8px;border-top:1px solid var(--line)}
+
+.supplier-tracking-panel{margin:16px 0;padding:15px;border:1px solid #dce7df;border-radius:16px;background:#f7faf7;display:grid;gap:10px}
+.supplier-tracking-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.supplier-tracking-panel p{margin:0;color:#68766e;font-size:13px;line-height:1.7}
+.supplier-tracking-panel label{display:grid;gap:7px;font-size:13px;font-weight:700}
+.supplier-tracking-panel select{width:100%;min-height:42px;border:1px solid #d8e1da;border-radius:10px;background:#fff;padding:8px 11px;font:inherit;color:#183b30}
+.supplier-tracking-panel small{color:#64736a;line-height:1.6}
+.supplier-tracking-state{display:inline-flex;padding:5px 10px;border-radius:999px;background:#e8eee9;color:#315344;font-size:12px;font-weight:700}
+.supplier-tracking-issue{background:#fff0e8;color:#a34a20}
+.supplier-tracking-supplier_delivered{background:#e5f4e9;color:#17613a}
