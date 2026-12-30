@@ -6,6 +6,7 @@ import { suggestKnowledgeDraft } from './knowledgeSuggestions.js';
 import { buildStoreAnalytics } from './storeAnalytics.js';
 import { classifyProductCategory, createCategorySlug } from './categoryRules.js';
 import { preserveAutoHiddenForStock } from './productVisibility.js';
+import { canTransitionOrderStatus } from './orderWorkflow.js';
 import type { Product } from './lib/supabase';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
@@ -20,6 +21,7 @@ type Order = {
   unit_price_dzd: number; customer_name: string; customer_phone: string;
   wilaya: string; commune: string | null; delivery_address: string; customer_note: string | null;
   status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+  inventory_reserved: boolean;
   created_at: string;
   products?: { name_ar: string; slug: string } | null;
 };
@@ -680,22 +682,40 @@ export default function Admin() {
 
   async function updateStatus(order: Order, status: Order['status']) {
     if (order.status === status || updatingOrderId) return;
-    if (status === 'cancelled' && !window.confirm(`هل تريد إلغاء الطلب #${order.order_number}؟ ستُعاد الكمية إلى المخزون تلقائياً.`)) return;
-    if (order.status === 'cancelled' && status !== 'cancelled' &&
-      !window.confirm(`إعادة فتح الطلب #${order.order_number} ستحجز الكمية من المخزون مجدداً. هل تريد المتابعة؟`)) return;
+    if (!canTransitionOrderStatus(order.status, status)) {
+      setNotice('تغيير الحالة غير مسموح. اتبع التسلسل: قيد الانتظار ← مؤكد ← تم الشحن ← تم التسليم، ويمكن إلغاء الطلب قبل الشحن.');
+      return;
+    }
+    if (status === 'confirmed' && !window.confirm(`هل تؤكد الطلب #${order.order_number}؟ سيتم حجز ${order.quantity} وحدة من المخزون الآن.`)) return;
+    if (status === 'cancelled') {
+      const stockMessage = order.inventory_reserved
+        ? ' ستُعاد الكمية المحجوزة إلى المخزون.'
+        : ' لن تتغير كمية المخزون لأن الطلب لم يُؤكّد بعد.';
+      if (!window.confirm(`هل تريد إلغاء الطلب #${order.order_number}؟${stockMessage}`)) return;
+    }
+    if (order.status === 'cancelled' && status === 'pending' &&
+      !window.confirm(`إعادة فتح الطلب #${order.order_number} ستعيده إلى الانتظار فقط، ولن تحجز المخزون حتى تؤكده مجدداً. هل تريد المتابعة؟`)) return;
     setUpdatingOrderId(order.id);
     setNotice('');
     try {
       const { data, error } = await supabase!.from('orders').update({ status }).eq('id', order.id).select('id').maybeSingle();
       if (error || !data) {
         const errorMessage = error?.message?.toLowerCase() ?? '';
-        setNotice(errorMessage.includes('insufficient stock')
-          ? 'لا يمكن إعادة فتح الطلب: المخزون الحالي لا يكفي للكمية المطلوبة.'
+        setNotice(errorMessage.includes('insufficient_stock') || errorMessage.includes('insufficient stock')
+          ? 'لا يمكن تأكيد الطلب: المخزون المتاح حالياً لا يكفي للكمية المطلوبة.'
           : errorMessage.includes('order_status_transition_not_allowed')
-            ? 'هذا الانتقال غير مسموح لحماية المخزون. الطلب المشحون لا يمكن إلغاؤه أو إرجاعه لحالة سابقة، والطلب المسلّم نهائي. لإعادة فتح طلب ملغى اختر «قيد الانتظار» أولاً.'
-            : 'تعذر تحديث حالة الطلب. تحقق من الاتصال ثم حدّث القائمة.');
+            ? 'هذا الانتقال غير مسموح. تحقق من حالة الطلب وحدّث القائمة.'
+            : errorMessage.includes('order_product_unavailable')
+              ? 'لا يمكن تأكيد الطلب لأن المنتج حُذف أو لم يعد مرتبطاً به.'
+              : 'تعذر تحديث حالة الطلب. تحقق من الاتصال ثم حدّث القائمة.');
       } else {
-        setNotice('تم تحديث حالة الطلب والمخزون حسب الحالة الجديدة.');
+        setNotice(status === 'confirmed'
+          ? 'تم تأكيد الطلب وحجز الكمية من المخزون بنجاح.'
+          : status === 'cancelled'
+            ? (order.inventory_reserved ? 'تم إلغاء الطلب وإرجاع الكمية إلى المخزون.' : 'تم إلغاء الطلب دون تغيير المخزون لأنه لم يكن مؤكداً.')
+            : status === 'pending' && order.status === 'cancelled'
+              ? 'تمت إعادة الطلب إلى الانتظار دون حجز المخزون.'
+              : 'تم تحديث حالة الطلب بنجاح.');
         await loadOrders();
         await loadProducts();
       }
@@ -707,9 +727,9 @@ export default function Admin() {
   }
   async function deleteOrder(order: Order) {
     if (updatingOrderId) return;
-    const stockMessage = order.status === 'pending' || order.status === 'confirmed'
-      ? ' سيتم إرجاع الكمية المحجوزة إلى المخزون تلقائياً.'
-      : ' لن تتغير كمية المخزون لأن الطلب مشحون أو مسلّم أو ملغى.';
+    const stockMessage = order.status === 'confirmed' && order.inventory_reserved
+      ? ' سيتم إرجاع الكمية المحجوزة إلى المخزون.'
+      : ' لن تتغير كمية المخزون لأن الطلب لم يكن مؤكداً أو لأنه مشحون/مسلّم/ملغى.';
     if (!window.confirm(`هل تريد حذف الطلب #${order.order_number} نهائياً؟${stockMessage} لا يمكن التراجع عن الحذف.`)) return;
     setUpdatingOrderId(order.id);
     setNotice('');
@@ -876,7 +896,7 @@ export default function Admin() {
         <div className="orders-heading"><div><h2>طلبات الزبائن <span className="admin-result-count">{visibleOrders.length} / {orders.length}</span></h2><input className="admin-search" type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ابحث برقم الطلب أو الاسم أو الهاتف..." aria-label="البحث في الطلبات"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadOrders()}>تحديث</button><select aria-label="فلترة حالة الطلب" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select></div></div>
         <div className="order-product-filter"><label>عرض طلبات المنتج<select value={productOrderFilter} onChange={e=>setProductOrderFilter(e.target.value)}><option value="all">كل المنتجات</option>{products.map(p=><option value={p.id} key={p.id}>{p.name_ar}</option>)}</select></label></div>
         <div className="order-product-groups">{sortedOrderGroups.map(([productId,group])=><section className="order-product-group" key={productId}><header><h3>{group.name}</h3><span>{group.orders.length} طلب</span></header><div className="order-summary-list">{group.orders.map(o=><button type="button" className="order-summary" key={o.id} onClick={()=>setSelectedOrderId(o.id)}><strong>#{o.order_number}</strong><span>{o.customer_name}</span><small>{new Date(o.created_at).toLocaleDateString('ar-DZ')}</small><b className={`order-status status-${o.status}`}>{statusNames[o.status]}</b><span className="summary-open">التفاصيل ←</span></button>)}</div></section>)}{!visibleOrders.length&&<p className="state">لا توجد طلبات تطابق البحث أو الفلتر.</p>}</div>
-        {selectedOrder&&<div className="order-detail-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setSelectedOrderId(null);}}><section className="order-detail-dialog" role="dialog" aria-modal="true" aria-label={'تفاصيل الطلب '+selectedOrder.order_number}><div className="wizard-heading"><div><span className="eyebrow">تفاصيل الطلب</span><h2>طلب رقم #{selectedOrder.order_number}</h2></div><button type="button" className="secondary-button" onClick={()=>setSelectedOrderId(null)}>إغلاق</button></div><p className="order-detail-product">{selectedOrder.products?.name_ar??'منتج محذوف'} · {new Date(selectedOrder.created_at).toLocaleString('ar-DZ')}</p><div className="order-data"><span>الزبون: <b>{selectedOrder.customer_name}</b></span><span>الهاتف: <a href={`tel:${selectedOrder.customer_phone}`}>{selectedOrder.customer_phone}</a></span><span>الولاية: {selectedOrder.wilaya}</span><span>البلدية: {selectedOrder.commune||'غير مسجلة في الطلبات القديمة'}</span><span className="wide">العنوان: {selectedOrder.delivery_address}</span><span>الكمية: <b>{selectedOrder.quantity}</b></span><span>سعر الوحدة: {formatPrice(selectedOrder.unit_price_dzd)}</span><span className="wide order-total">المبلغ النهائي شامل التوصيل: <b>{formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)}</b></span>{selectedOrder.customer_note&&<span className="wide order-customer-note">ملاحظة الزبون: {selectedOrder.customer_note}</span>}</div><div className="order-contact-actions"><a href={`tel:${selectedOrder.customer_phone}`}>اتصال بالزبون</a><a href={'https://wa.me/'+selectedOrder.customer_phone.replace(/\D/g,'').replace(/^0/,'213')+'?text='+encodeURIComponent('السلام عليكم '+selectedOrder.customer_name+'، طلبك رقم #'+selectedOrder.order_number+' من متجر البركة. المنتج: '+(selectedOrder.products?.name_ar??'المنتج')+'. الكمية: '+selectedOrder.quantity+'. المبلغ النهائي شامل التوصيل: '+formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)+'. '+(selectedOrder.status==='pending'?'يرجى تأكيد الطلب من فضلك.':'إذا كان لديك أي استفسار نحن في خدمتك.'))} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a><button type="button" onClick={()=>void navigator.clipboard?.writeText(selectedOrder.delivery_address)}>نسخ العنوان</button></div><div className="order-card-foot"><strong className={`order-status status-${selectedOrder.status}`}>{statusNames[selectedOrder.status]}</strong><select aria-label="تغيير حالة الطلب" value={selectedOrder.status} disabled={updatingOrderId!==null} onChange={e=>void updateStatus(selectedOrder,e.target.value as Order['status'])}><option value="pending" disabled={selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>قيد الانتظار</option><option value="confirmed" disabled={selectedOrder.status==='cancelled'||selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>تأكيد الطلب</option><option value="shipped" disabled={selectedOrder.status==='cancelled'||selectedOrder.status==='delivered'}>تم الشحن</option><option value="delivered" disabled={selectedOrder.status==='cancelled'}>تم التسليم</option><option value="cancelled" disabled={selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>إلغاء الطلب</option></select><button type="button" className="delete-product-button" disabled={updatingOrderId!==null} onClick={()=>void deleteOrder(selectedOrder)}>حذف الطلب نهائياً</button>{updatingOrderId===selectedOrder.id&&<small className="order-saving">جارٍ التحديث...</small>}</div></section></div>}
+        {selectedOrder&&<div className="order-detail-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setSelectedOrderId(null);}}><section className="order-detail-dialog" role="dialog" aria-modal="true" aria-label={'تفاصيل الطلب '+selectedOrder.order_number}><div className="wizard-heading"><div><span className="eyebrow">تفاصيل الطلب</span><h2>طلب رقم #{selectedOrder.order_number}</h2></div><button type="button" className="secondary-button" onClick={()=>setSelectedOrderId(null)}>إغلاق</button></div><p className="order-detail-product">{selectedOrder.products?.name_ar??'منتج محذوف'} · {new Date(selectedOrder.created_at).toLocaleString('ar-DZ')}</p><div className="order-data"><span>الزبون: <b>{selectedOrder.customer_name}</b></span><span>الهاتف: <a href={`tel:${selectedOrder.customer_phone}`}>{selectedOrder.customer_phone}</a></span><span>الولاية: {selectedOrder.wilaya}</span><span>البلدية: {selectedOrder.commune||'غير مسجلة في الطلبات القديمة'}</span><span className="wide">العنوان: {selectedOrder.delivery_address}</span><span>الكمية: <b>{selectedOrder.quantity}</b></span><span>حالة المخزون: <b>{selectedOrder.inventory_reserved?'محجوز':'غير محجوز — ينتظر التأكيد'}</b></span><span>سعر الوحدة: {formatPrice(selectedOrder.unit_price_dzd)}</span><span className="wide order-total">المبلغ النهائي شامل التوصيل: <b>{formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)}</b></span>{selectedOrder.customer_note&&<span className="wide order-customer-note">ملاحظة الزبون: {selectedOrder.customer_note}</span>}</div><div className="order-contact-actions"><a href={`tel:${selectedOrder.customer_phone}`}>اتصال بالزبون</a><a href={'https://wa.me/'+selectedOrder.customer_phone.replace(/\D/g,'').replace(/^0/,'213')+'?text='+encodeURIComponent('السلام عليكم '+selectedOrder.customer_name+'، طلبك رقم #'+selectedOrder.order_number+' من متجر البركة. المنتج: '+(selectedOrder.products?.name_ar??'المنتج')+'. الكمية: '+selectedOrder.quantity+'. المبلغ النهائي شامل التوصيل: '+formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)+'. '+(selectedOrder.status==='pending'?'يرجى تأكيد الطلب من فضلك.':'إذا كان لديك أي استفسار نحن في خدمتك.'))} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a><button type="button" onClick={()=>void navigator.clipboard?.writeText(selectedOrder.delivery_address)}>نسخ العنوان</button></div><div className="order-card-foot"><strong className={`order-status status-${selectedOrder.status}`}>{statusNames[selectedOrder.status]}</strong><select aria-label="تغيير حالة الطلب" value={selectedOrder.status} disabled={updatingOrderId!==null} onChange={e=>void updateStatus(selectedOrder,e.target.value as Order['status'])}><option value="pending" disabled={!canTransitionOrderStatus(selectedOrder.status,'pending')}>قيد الانتظار</option><option value="confirmed" disabled={!canTransitionOrderStatus(selectedOrder.status,'confirmed')}>تأكيد الطلب</option><option value="shipped" disabled={!canTransitionOrderStatus(selectedOrder.status,'shipped')}>تم الشحن</option><option value="delivered" disabled={!canTransitionOrderStatus(selectedOrder.status,'delivered')}>تم التسليم</option><option value="cancelled" disabled={!canTransitionOrderStatus(selectedOrder.status,'cancelled')}>إلغاء الطلب</option></select><button type="button" className="delete-product-button" disabled={updatingOrderId!==null} onClick={()=>void deleteOrder(selectedOrder)}>حذف الطلب نهائياً</button>{updatingOrderId===selectedOrder.id&&<small className="order-saving">جارٍ التحديث...</small>}</div></section></div>}
       </section> : tab==='messages' ? <section className="admin-panel">
         <div className="orders-heading"><div><h2>رسائل الزبائن <span className="admin-result-count">{visibleMessages.length} / {customerMessages.length}</span></h2><p className="panel-subtitle">الرسائل التي تحتاج إلى متابعة بشرية.</p><input className="admin-search" type="search" value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} placeholder="ابحث في نص الرسالة أو اسم الزبون أو هاتفه..." aria-label="البحث في الرسائل"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadCustomerMessages()}>تحديث</button><select value={messageFilter} onChange={e=>setMessageFilter(e.target.value)}><option value="all">كل الرسائل</option><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div></div>
         <div className="message-inbox">{visibleMessages.map(m=><article className="customer-message-card" key={m.id}>
