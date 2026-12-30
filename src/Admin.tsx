@@ -293,19 +293,18 @@ export default function Admin() {
     if(!product.seller_id||product.is_published||sellerBusy)return;
     if(!window.confirm('نشر هذا المنتج في متجر البركة؟'))return;
     setSellerBusy(true);
-    try{
-      const {error}=await supabase!.rpc('admin_approve_seller_product',{p_product_id:product.id});
-      if(error)throw error;
-      setNotice('تمت الموافقة على المنتج ونشره في المتجر.');
-      await loadProducts();
-    }catch(e:any){
-      const code=e?.message||'';
-      setNotice(code.includes('SELLER_SUBSCRIPTION_NOT_ACTIVE')
-        ? 'لم يُنشر المنتج لأن اشتراك البائع منتهٍ أو غير نشط.'
-        : code.includes('SELLER_PRODUCT_INCOMPLETE')
-          ? 'لم يُنشر المنتج: الاسم أو السعر أو الصورة أو المخزون غير مكتمل.'
-          : 'تعذرت الموافقة على المنتج. أعد المحاولة بعد التحقق من البيانات.');
-    }finally{setSellerBusy(false);}
+    const {error}=await supabase!.rpc('admin_approve_seller_product',{p_product_id:product.id});
+    setSellerBusy(false);
+    if(error){
+      const reason=error.message?.includes('SELLER_SUBSCRIPTION_NOT_ACTIVE')
+        ?'لا يمكن نشر المنتج لأن اشتراك البائع غير نشط أو انتهت مدته.'
+        :error.message?.includes('SELLER_PRODUCT_INCOMPLETE')
+          ?'لا يمكن نشر المنتج قبل اكتمال الاسم والسعر والصورة وتوفر قطعة واحدة على الأقل.'
+          :'تعذر نشر المنتج. تحقق من بياناته ثم أعد المحاولة.';
+      setNotice(reason);return;
+    }
+    setNotice('تمت الموافقة على المنتج ونشره في المتجر.');
+    await loadProducts();
   }
   async function updateSellerStatus(profile:any,activate:boolean) {
     if(sellerBusy)return;
