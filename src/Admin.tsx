@@ -295,7 +295,7 @@ export default function Admin() {
     }
     if(!window.confirm('نشر هذا المنتج في متجر البركة؟'))return;
     setSellerBusy(true);
-    const {error}=await supabase!.from('products').update({is_published:true}).eq('id',product.id).eq('seller_id',product.seller_id);
+    const {error}=await supabase!.from('products').update({is_published:true}).eq('id',product.id);
     setSellerBusy(false);
     if(error){setNotice('تعذر نشر المنتج. تحقق من بياناته ثم أعد المحاولة.');return;}
     setNotice('تمت الموافقة على المنتج ونشره في المتجر.');
