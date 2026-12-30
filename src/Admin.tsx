@@ -1174,12 +1174,26 @@ export default function Admin() {
         <div className="analytics-grid">
           <article><span>الطلبات خلال 30 يوماً</span><strong>{storeAnalytics.orderCount}</strong></article>
           <article><span>طلبات تم تسليمها</span><strong>{storeAnalytics.deliveredCount}</strong></article>
-          <article><span>قيمة الطلبات المسلّمة</span><strong>{formatPrice(storeAnalytics.deliveredRevenue)}</strong><small>لا تشمل الطلبات المعلّقة أو الملغاة</small></article>
+          <article><span>قيمة المنتجات المسلّمة</span><strong>{formatPrice(storeAnalytics.deliveredRevenue)}</strong><small>قبل إضافة رسوم التوصيل</small></article>
+          <article><span>رسوم التوصيل المحصلة</span><strong>{formatPrice(storeAnalytics.deliveryFeesTotal)}</strong><small>من الطلبات المسلّمة فقط</small></article>
           <article><span>طلبات تنتظر المتابعة</span><strong>{storeAnalytics.pendingCount}</strong></article>
           <article><span>رسائل الزبائن</span><strong>{storeAnalytics.messageCount}</strong></article>
           <article><span>أسئلة لم يفهمها المساعد</span><strong>{storeAnalytics.handoffCount}</strong></article>
           <article><span>نسبة إلغاء الطلبات</span><strong>{Math.round(storeAnalytics.cancellationRate*100)}%</strong><small>{storeAnalytics.cancelledCount} طلب ملغى</small></article>
         </div>
+        <section className="analytics-section">
+          <h3>الحسابات حسب مصدر الطلب</h3>
+          <p className="panel-subtitle">الأرقام تخص آخر 30 يوماً والطلبات المسلّمة فقط. كل مصدر مستقل عن الآخر.</p>
+          <div className="analytics-list">{storeAnalytics.salesBySource.map(source=><div key={source.key} className="source-account-row">
+            <span><strong>{source.label}</strong><small>{source.orderCount} طلب · {source.units} قطعة</small></span>
+            <span><strong>{formatPrice(source.productRevenue)}</strong><small>قيمة المنتجات</small></span>
+            <span><strong>{formatPrice(source.deliveryFees)}</strong><small>رسوم التوصيل</small></span>
+            {source.key==='supplier'
+              ? <span><strong>{formatPrice(source.supplierCost)}</strong><small>تكلفة المورد · الهامش المسجل {formatPrice(source.recordedMargin)}</small></span>
+              : <span><strong>غير محسوب</strong><small>{source.key==='own'?'تكلفة شراء منتجات البركة غير مسجلة في الطلبات':'عمولة المنصة للبائعين غير محددة'}</small></span>}
+          </div>)}</div>
+          <p className="panel-subtitle">لا نعرض ربحاً صافياً لمنتجات البركة أو البائعين قبل تسجيل تكلفة الشراء أو نسبة عمولة المنصة. رسوم التوصيل مفصولة عن قيمة المنتجات ولا تُعتبر ربحاً صافياً تلقائياً.</p>
+        </section>
         <section className="analytics-section"><h3>اقتراحات تشغيلية</h3><p className="panel-subtitle">ملاحظات آلية قابلة للتحقق؛ لا تغيّر أي بيانات.</p><div className="analytics-insights">{storeAnalytics.insights.map(item=><article key={item.key}><strong>{item.title}</strong><p>{item.detail}</p></article>)}{!storeAnalytics.insights.length&&<p className="state">لا توجد تنبيهات كافية حالياً. استمر في جمع البيانات.</p>}</div></section>
         <div className="analytics-columns">
           <section className="analytics-section"><h3>المنتجات الأكثر تسليماً</h3>{storeAnalytics.topProducts.length?<div className="analytics-list">{storeAnalytics.topProducts.map(item=><div key={item.product_id}><span>{item.name}</span><strong>{item.quantity} قطعة · {formatPrice(item.revenue)}</strong></div>)}</div>:<p className="state">لا توجد طلبات مسلّمة خلال هذه الفترة.</p>}</section>
