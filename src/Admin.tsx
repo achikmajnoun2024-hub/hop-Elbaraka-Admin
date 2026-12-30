@@ -291,24 +291,21 @@ export default function Admin() {
   }
   async function approveSellerProduct(product:Product) {
     if(!product.seller_id||product.is_published||sellerBusy)return;
-    if(!product.name_ar?.trim()||Number(product.price_dzd)<=0||!product.image_urls?.length||Number(product.stock_quantity)<1){
-      setNotice('لا يمكن نشر المنتج قبل اكتمال الاسم والسعر والصورة وتوفر قطعة واحدة على الأقل.');return;
-    }
+    if(!window.confirm('نشر هذا المنتج في متجر البركة؟'))return;
     setSellerBusy(true);
-    const {data:seller,error:sellerError}=await supabase!.from('seller_profiles')
-      .select('status,subscription_status,subscription_expires_at').eq('user_id',product.seller_id).maybeSingle();
-    if(sellerError||!seller||seller.status!=='active'||seller.subscription_status!=='active'||
-       (!seller.subscription_expires_at||new Date(seller.subscription_expires_at).getTime()<=Date.now())){
-      setSellerBusy(false);
-      setNotice('لا يمكن نشر المنتج لأن متجر البائع موقوف أو اشتراكه غير نشط.');
-      return;
-    }
-    if(!window.confirm('نشر هذا المنتج في متجر البركة؟')){setSellerBusy(false);return;}
-    const {error}=await supabase!.from('products').update({is_published:true}).eq('id',product.id);
-    setSellerBusy(false);
-    if(error){setNotice('تعذر نشر المنتج. تحقق من بياناته ثم أعد المحاولة.');return;}
-    setNotice('تمت الموافقة على المنتج ونشره في المتجر.');
-    await loadProducts();
+    try{
+      const {error}=await supabase!.rpc('admin_approve_seller_product',{p_product_id:product.id});
+      if(error)throw error;
+      setNotice('تمت الموافقة على المنتج ونشره في المتجر.');
+      await loadProducts();
+    }catch(e:any){
+      const code=e?.message||'';
+      setNotice(code.includes('SELLER_SUBSCRIPTION_NOT_ACTIVE')
+        ? 'لم يُنشر المنتج لأن اشتراك البائع منتهٍ أو غير نشط.'
+        : code.includes('SELLER_PRODUCT_INCOMPLETE')
+          ? 'لم يُنشر المنتج: الاسم أو السعر أو الصورة أو المخزون غير مكتمل.'
+          : 'تعذرت الموافقة على المنتج. أعد المحاولة بعد التحقق من البيانات.');
+    }finally{setSellerBusy(false);}
   }
   async function updateSellerStatus(profile:any,activate:boolean) {
     if(sellerBusy)return;
