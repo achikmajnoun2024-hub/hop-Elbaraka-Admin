@@ -1189,7 +1189,7 @@ export default function Admin() {
             <span><strong>{formatPrice(source.productRevenue)}</strong><small>قيمة المنتجات</small></span>
             <span><strong>{formatPrice(source.deliveryFees)}</strong><small>رسوم التوصيل</small></span>
             {source.key==='supplier'
-              ? <span><strong>{formatPrice(source.supplierCost)}</strong><small>تكلفة المورد · الهامش المسجل {formatPrice(source.recordedMargin)}</small></span>
+              ? <span><strong>{formatPrice(source.supplierCost ?? 0)}</strong><small>تكلفة المورد · الهامش المسجل {formatPrice(source.recordedMargin ?? 0)}</small></span>
               : <span><strong>غير محسوب</strong><small>{source.key==='own'?'تكلفة شراء منتجات البركة غير مسجلة في الطلبات':'عمولة المنصة للبائعين غير محددة'}</small></span>}
           </div>)}</div>
           <p className="panel-subtitle">لا نعرض ربحاً صافياً لمنتجات البركة أو البائعين قبل تسجيل تكلفة الشراء أو نسبة عمولة المنصة. رسوم التوصيل مفصولة عن قيمة المنتجات ولا تُعتبر ربحاً صافياً تلقائياً.</p>
