@@ -478,3 +478,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .admin-home .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
  .admin-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Order risk review */
+.order-risk-panel{display:grid;gap:10px;margin:16px 0;padding:16px;border:1px solid #e7c98a;border-radius:14px;background:#fffaf0}
+.order-risk-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.order-risk-heading strong{font-size:15px}
+.order-risk-panel p{margin:0;color:#665536;line-height:1.7}
+.order-risk-panel ul{margin:0;padding-inline-start:22px;display:grid;gap:5px}
+.order-risk-panel li{line-height:1.6}
+.order-risk-panel>small{color:#667085}
+.risk-score{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;background:#f3e2bd;color:#704b0d;font-size:12px;font-weight:800}
+.review-pending{color:#9a5b08!important;font-weight:800}
+.review-complete{color:#16804a!important;font-weight:800}
+.order-risk-panel .secondary-button{justify-self:start}
