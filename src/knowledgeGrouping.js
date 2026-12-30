@@ -17,6 +17,10 @@ alias('وين اين فين مكان location address adresse', 'location');
 alias('دفع نخلص خلاص paiement payment pay', 'payment');
 alias('نهار ايام يوم jours days jour', 'day');
 
+export function cleanLearningQuestion(value) {
+  return String(value ?? '').replace(/^سؤال لم يفهمه المساعد \\(مراجعة المعرفة\\):\\s*/,'').trim();
+}
+
 export function normalizeQuestionForGrouping(value) {
   return String(value ?? '').toLocaleLowerCase('ar').normalize('NFKC').normalize('NFD')
     .replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي')
