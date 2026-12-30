@@ -16,7 +16,7 @@ type KnowledgeDraft = { title:string; category:string; question_patterns:string;
 const emptyKnowledge:KnowledgeDraft = { title:'', category:'general', question_patterns:'', answer:'', is_active:false };
 
 type Order = {
-  id: string; order_number: number; product_id: string; quantity: number;
+  id: string; order_number: number; product_id: string | null; quantity: number;
   unit_price_dzd: number; customer_name: string; customer_phone: string;
   wilaya: string; commune: string | null; delivery_address: string; customer_note: string | null;
   status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
@@ -528,67 +528,25 @@ export default function Admin() {
 
   async function deleteProduct(product: Product) {
     if (busy) return;
+    if (!window.confirm(`تحذير: هل تريد حذف المنتج «${product.name_ar}» نهائياً بكل بياناته؟ سيتم حذف إحصائيات Affiliate المرتبطة به، وستبقى الطلبات السابقة محفوظة دون ربط بهذا المنتج. لا يمكن التراجع عن العملية.`)) return;
     setBusy(true);
     setNotice('');
     try {
-      // Keep order history and affiliate analytics intact: both tables reference products.
-      const [ordersCheck, clicksCheck] = await Promise.all([
-        supabase!.from('orders').select('id', { count: 'exact', head: true }).eq('product_id', product.id),
-        supabase!.from('affiliate_clicks').select('id', { count: 'exact', head: true }).eq('product_id', product.id),
-      ]);
-
-      if (ordersCheck.error || clicksCheck.error) {
-        setNotice('تعذر التحقق من ارتباطات المنتج. لم يتم حذف أي شيء؛ تحقق من الاتصال ثم أعد المحاولة.');
-        return;
-      }
-
-      const orderCount = ordersCheck.count ?? 0;
-      const clickCount = clicksCheck.count ?? 0;
-
-      if (orderCount > 0 || clickCount > 0) {
-        const reasons = [
-          orderCount > 0 ? `${orderCount} طلب سابق` : '',
-          clickCount > 0 ? `${clickCount} نقرة Affiliate` : '',
-        ].filter(Boolean).join(' و');
-        if (!window.confirm(`لا يمكن حذف «${product.name_ar}» نهائياً لأنه مرتبط بـ ${reasons}. للحفاظ على سجل الطلبات والإحصائيات، هل تريد إخفاء المنتج من المتجر بدلاً من حذفه؟`)) return;
-
-        const { data, error } = await supabase!.from('products')
-          .update({ is_published: false })
-          .eq('id', product.id)
-          .select('id')
-          .maybeSingle();
-
-        if (error || !data) {
-          setNotice('تعذر إخفاء المنتج. لم يتم تأكيد أي تغيير؛ حدّث القائمة وحاول مجدداً.');
-          return;
-        }
-        setNotice('تم إخفاء المنتج من المتجر مع الاحتفاظ بسجل طلباته وإحصائياته.');
-        await loadProducts();
-        return;
-      }
-
-      if (!window.confirm(`هل تريد حذف المنتج «${product.name_ar}» نهائياً؟ لا توجد طلبات أو نقرات مرتبطة به.`)) return;
-
-      const { data, error } = await supabase!.from('products')
-        .delete()
-        .eq('id', product.id)
-        .select('id')
-        .maybeSingle();
-
+      const { data, error } = await supabase!.rpc('admin_delete_product', { p_product_id: product.id });
       if (error) {
-        setNotice(error.code === '23503'
-          ? 'تعذر الحذف لأن سجلاً مرتبطاً بالمنتج أُضيف أثناء العملية. حدّث القائمة؛ يمكنك إخفاء المنتج بدلاً من حذفه.'
-          : 'فشل حذف المنتج. لم يتم تأكيد الحذف؛ تحقق من الاتصال والصلاحيات ثم حدّث القائمة.');
+        setNotice('تعذر حذف المنتج نهائياً. لم يتم تأكيد الحذف؛ تحقق من الاتصال والصلاحيات ثم حدّث القائمة.');
         return;
       }
       if (!data) {
-        setNotice('لم يتم العثور على المنتج أو لا تملك صلاحية حذفه. حدّث القائمة.');
+        setNotice('المنتج غير موجود أو سبق حذفه. حدّث القائمة.');
         return;
       }
-      setNotice('تم حذف المنتج نهائياً.');
+      if (editing === product.id) resetDraft();
+      setNotice('تم حذف المنتج نهائياً بكل بياناته المرتبطة، مع الاحتفاظ بالطلبات السابقة.');
       await loadProducts();
+      await loadOrders();
     } catch {
-      setNotice('انقطع الاتصال أثناء عملية الحذف. حدّث قائمة المنتجات للتحقق من الحالة قبل إعادة المحاولة.');
+      setNotice('انقطع الاتصال أثناء الحذف. حدّث القائمتين للتحقق من الحالة قبل إعادة المحاولة.');
     } finally {
       setBusy(false);
     }
@@ -621,6 +579,35 @@ export default function Admin() {
       setUpdatingOrderId(null);
     }
   }
+  async function deleteOrder(order: Order) {
+    if (updatingOrderId) return;
+    const stockMessage = order.status === 'pending' || order.status === 'confirmed'
+      ? ' سيتم إرجاع الكمية المحجوزة إلى المخزون تلقائياً.'
+      : ' لن تتغير كمية المخزون لأن الطلب مشحون أو مسلّم أو ملغى.';
+    if (!window.confirm(`هل تريد حذف الطلب #${order.order_number} نهائياً؟${stockMessage} لا يمكن التراجع عن الحذف.`)) return;
+    setUpdatingOrderId(order.id);
+    setNotice('');
+    try {
+      const { data, error } = await supabase!.rpc('admin_delete_order', { p_order_id: order.id });
+      if (error) {
+        setNotice('تعذر حذف الطلب نهائياً. لم يتم تأكيد الحذف؛ حدّث القائمة وحاول مجدداً.');
+        return;
+      }
+      if (!data) {
+        setNotice('الطلب غير موجود أو سبق حذفه. حدّث القائمة.');
+        return;
+      }
+      if (selectedOrderId === order.id) setSelectedOrderId(null);
+      setNotice('تم حذف الطلب نهائياً، وتحديث المخزون حسب حالته السابقة.');
+      await loadOrders();
+      await loadProducts();
+    } catch {
+      setNotice('انقطع الاتصال أثناء حذف الطلب. حدّث القائمة للتحقق من الحالة قبل إعادة المحاولة.');
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  }
+
   async function copyProductLink(product: Product) {
     const url = storeUrl + '#/product/' + product.slug;
     try { await navigator.clipboard.writeText(url); setNotice('تم نسخ رابط المنتج. يمكنك نشره مباشرة.'); }
@@ -725,7 +712,7 @@ export default function Admin() {
         <div className="orders-heading"><div><h2>طلبات الزبائن <span className="admin-result-count">{visibleOrders.length} / {orders.length}</span></h2><input className="admin-search" type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ابحث برقم الطلب أو الاسم أو الهاتف..." aria-label="البحث في الطلبات"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadOrders()}>تحديث</button><select aria-label="فلترة حالة الطلب" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="confirmed">مؤكد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغى</option></select></div></div>
         <div className="order-product-filter"><label>عرض طلبات المنتج<select value={productOrderFilter} onChange={e=>setProductOrderFilter(e.target.value)}><option value="all">كل المنتجات</option>{products.map(p=><option value={p.id} key={p.id}>{p.name_ar}</option>)}</select></label></div>
         <div className="order-product-groups">{sortedOrderGroups.map(([productId,group])=><section className="order-product-group" key={productId}><header><h3>{group.name}</h3><span>{group.orders.length} طلب</span></header><div className="order-summary-list">{group.orders.map(o=><button type="button" className="order-summary" key={o.id} onClick={()=>setSelectedOrderId(o.id)}><strong>#{o.order_number}</strong><span>{o.customer_name}</span><small>{new Date(o.created_at).toLocaleDateString('ar-DZ')}</small><b className={`order-status status-${o.status}`}>{statusNames[o.status]}</b><span className="summary-open">التفاصيل ←</span></button>)}</div></section>)}{!visibleOrders.length&&<p className="state">لا توجد طلبات تطابق البحث أو الفلتر.</p>}</div>
-        {selectedOrder&&<div className="order-detail-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setSelectedOrderId(null);}}><section className="order-detail-dialog" role="dialog" aria-modal="true" aria-label={'تفاصيل الطلب '+selectedOrder.order_number}><div className="wizard-heading"><div><span className="eyebrow">تفاصيل الطلب</span><h2>طلب رقم #{selectedOrder.order_number}</h2></div><button type="button" className="secondary-button" onClick={()=>setSelectedOrderId(null)}>إغلاق</button></div><p className="order-detail-product">{selectedOrder.products?.name_ar??'منتج محذوف'} · {new Date(selectedOrder.created_at).toLocaleString('ar-DZ')}</p><div className="order-data"><span>الزبون: <b>{selectedOrder.customer_name}</b></span><span>الهاتف: <a href={`tel:${selectedOrder.customer_phone}`}>{selectedOrder.customer_phone}</a></span><span>الولاية: {selectedOrder.wilaya}</span><span>البلدية: {selectedOrder.commune||'غير مسجلة في الطلبات القديمة'}</span><span className="wide">العنوان: {selectedOrder.delivery_address}</span><span>الكمية: <b>{selectedOrder.quantity}</b></span><span>سعر الوحدة: {formatPrice(selectedOrder.unit_price_dzd)}</span><span className="wide order-total">المبلغ النهائي شامل التوصيل: <b>{formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)}</b></span>{selectedOrder.customer_note&&<span className="wide order-customer-note">ملاحظة الزبون: {selectedOrder.customer_note}</span>}</div><div className="order-contact-actions"><a href={`tel:${selectedOrder.customer_phone}`}>اتصال بالزبون</a><a href={'https://wa.me/'+selectedOrder.customer_phone.replace(/\D/g,'').replace(/^0/,'213')+'?text='+encodeURIComponent('السلام عليكم '+selectedOrder.customer_name+'، طلبك رقم #'+selectedOrder.order_number+' من متجر البركة. المنتج: '+(selectedOrder.products?.name_ar??'المنتج')+'. الكمية: '+selectedOrder.quantity+'. المبلغ النهائي شامل التوصيل: '+formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)+'. '+(selectedOrder.status==='pending'?'يرجى تأكيد الطلب من فضلك.':'إذا كان لديك أي استفسار نحن في خدمتك.'))} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a><button type="button" onClick={()=>void navigator.clipboard?.writeText(selectedOrder.delivery_address)}>نسخ العنوان</button></div><div className="order-card-foot"><strong className={`order-status status-${selectedOrder.status}`}>{statusNames[selectedOrder.status]}</strong><select aria-label="تغيير حالة الطلب" value={selectedOrder.status} disabled={updatingOrderId!==null} onChange={e=>void updateStatus(selectedOrder,e.target.value as Order['status'])}><option value="pending" disabled={selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>قيد الانتظار</option><option value="confirmed" disabled={selectedOrder.status==='cancelled'||selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>تأكيد الطلب</option><option value="shipped" disabled={selectedOrder.status==='cancelled'||selectedOrder.status==='delivered'}>تم الشحن</option><option value="delivered" disabled={selectedOrder.status==='cancelled'}>تم التسليم</option><option value="cancelled" disabled={selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>إلغاء الطلب</option></select>{updatingOrderId===selectedOrder.id&&<small className="order-saving">جارٍ التحديث...</small>}</div></section></div>}
+        {selectedOrder&&<div className="order-detail-backdrop" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setSelectedOrderId(null);}}><section className="order-detail-dialog" role="dialog" aria-modal="true" aria-label={'تفاصيل الطلب '+selectedOrder.order_number}><div className="wizard-heading"><div><span className="eyebrow">تفاصيل الطلب</span><h2>طلب رقم #{selectedOrder.order_number}</h2></div><button type="button" className="secondary-button" onClick={()=>setSelectedOrderId(null)}>إغلاق</button></div><p className="order-detail-product">{selectedOrder.products?.name_ar??'منتج محذوف'} · {new Date(selectedOrder.created_at).toLocaleString('ar-DZ')}</p><div className="order-data"><span>الزبون: <b>{selectedOrder.customer_name}</b></span><span>الهاتف: <a href={`tel:${selectedOrder.customer_phone}`}>{selectedOrder.customer_phone}</a></span><span>الولاية: {selectedOrder.wilaya}</span><span>البلدية: {selectedOrder.commune||'غير مسجلة في الطلبات القديمة'}</span><span className="wide">العنوان: {selectedOrder.delivery_address}</span><span>الكمية: <b>{selectedOrder.quantity}</b></span><span>سعر الوحدة: {formatPrice(selectedOrder.unit_price_dzd)}</span><span className="wide order-total">المبلغ النهائي شامل التوصيل: <b>{formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)}</b></span>{selectedOrder.customer_note&&<span className="wide order-customer-note">ملاحظة الزبون: {selectedOrder.customer_note}</span>}</div><div className="order-contact-actions"><a href={`tel:${selectedOrder.customer_phone}`}>اتصال بالزبون</a><a href={'https://wa.me/'+selectedOrder.customer_phone.replace(/\D/g,'').replace(/^0/,'213')+'?text='+encodeURIComponent('السلام عليكم '+selectedOrder.customer_name+'، طلبك رقم #'+selectedOrder.order_number+' من متجر البركة. المنتج: '+(selectedOrder.products?.name_ar??'المنتج')+'. الكمية: '+selectedOrder.quantity+'. المبلغ النهائي شامل التوصيل: '+formatPrice(selectedOrder.unit_price_dzd*selectedOrder.quantity)+'. '+(selectedOrder.status==='pending'?'يرجى تأكيد الطلب من فضلك.':'إذا كان لديك أي استفسار نحن في خدمتك.'))} target="_blank" rel="noreferrer">واتساب برسالة جاهزة</a><button type="button" onClick={()=>void navigator.clipboard?.writeText(selectedOrder.delivery_address)}>نسخ العنوان</button></div><div className="order-card-foot"><strong className={`order-status status-${selectedOrder.status}`}>{statusNames[selectedOrder.status]}</strong><select aria-label="تغيير حالة الطلب" value={selectedOrder.status} disabled={updatingOrderId!==null} onChange={e=>void updateStatus(selectedOrder,e.target.value as Order['status'])}><option value="pending" disabled={selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>قيد الانتظار</option><option value="confirmed" disabled={selectedOrder.status==='cancelled'||selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>تأكيد الطلب</option><option value="shipped" disabled={selectedOrder.status==='cancelled'||selectedOrder.status==='delivered'}>تم الشحن</option><option value="delivered" disabled={selectedOrder.status==='cancelled'}>تم التسليم</option><option value="cancelled" disabled={selectedOrder.status==='shipped'||selectedOrder.status==='delivered'}>إلغاء الطلب</option></select><button type="button" className="delete-product-button" disabled={updatingOrderId!==null} onClick={()=>void deleteOrder(selectedOrder)}>حذف الطلب نهائياً</button>{updatingOrderId===selectedOrder.id&&<small className="order-saving">جارٍ التحديث...</small>}</div></section></div>}
       </section> : tab==='messages' ? <section className="admin-panel">
         <div className="orders-heading"><div><h2>رسائل الزبائن <span className="admin-result-count">{visibleMessages.length} / {customerMessages.length}</span></h2><p className="panel-subtitle">الرسائل التي تحتاج إلى متابعة بشرية.</p><input className="admin-search" type="search" value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} placeholder="ابحث في نص الرسالة أو اسم الزبون أو هاتفه..." aria-label="البحث في الرسائل"/></div><div className="admin-list-actions"><button type="button" className="secondary-button admin-refresh" onClick={()=>void loadCustomerMessages()}>تحديث</button><select value={messageFilter} onChange={e=>setMessageFilter(e.target.value)}><option value="all">كل الرسائل</option><option value="new">جديدة</option><option value="in_progress">قيد المعالجة</option><option value="resolved">تم الحل</option></select></div></div>
         <div className="message-inbox">{visibleMessages.map(m=><article className="customer-message-card" key={m.id}>
