@@ -43,6 +43,10 @@ export function buildStoreAnalytics({orders=[], products=[], messages=[], affili
       deliveryFees: rows.reduce((sum, order) => sum + money(order.delivery_fee_dzd),0),
       collectedTotal: rows.reduce((sum, order) => sum + money(order.total_price_dzd),0),
       supplierCost: source.key === 'supplier' ? rows.reduce((sum, order) => sum + money(order.supplier_cost_dzd) * Math.max(0,money(order.quantity)),0) : null,
+      ownRecordedCost: source.key === 'own' ? rows.reduce((sum, order) => sum + (order.own_purchase_cost_dzd == null ? 0 : money(order.own_purchase_cost_dzd) * Math.max(0,money(order.quantity))),0) : null,
+      ownCostRecordedUnits: source.key === 'own' ? rows.reduce((sum, order) => sum + (order.own_purchase_cost_dzd == null ? 0 : Math.max(0,money(order.quantity))),0) : null,
+      ownCostMissingUnits: source.key === 'own' ? rows.reduce((sum, order) => sum + (order.own_purchase_cost_dzd == null ? Math.max(0,money(order.quantity)) : 0),0) : null,
+      ownRecordedGrossMargin: source.key === 'own' ? rows.reduce((sum, order) => sum + (order.own_purchase_cost_dzd == null ? 0 : productRevenue(order) - money(order.own_purchase_cost_dzd) * Math.max(0,money(order.quantity))),0) : null,
       recordedMargin: source.key === 'supplier' ? rows.reduce((sum, order) => sum + money(order.supplier_margin_dzd) * Math.max(0,money(order.quantity)),0) : null
     };
   });
