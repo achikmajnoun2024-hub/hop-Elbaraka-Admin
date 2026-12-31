@@ -251,21 +251,12 @@ export default function Admin() {
 
 
   async function loadSellerRequests() {
-    const [r,settings,profiles]=await Promise.all([
-      supabase!.from('seller_subscription_requests').select('id,seller_id,payment_method,payment_reference,proof_path,identity_path,status,admin_note,created_at,seller_profiles(store_name,contact_phone,status)').order('created_at',{ascending:false}),
-      supabase!.from('marketplace_settings').select('*').eq('id',true).maybeSingle(),
-      supabase!.from('seller_profiles').select('user_id,store_name,contact_phone,status,subscription_status,subscription_expires_at,created_at').order('created_at',{ascending:false})
-    ]);
-    if(r.error||settings.error||profiles.error){setNotice('تعذر تحميل بيانات البائعين والاشتراكات.');return;}
-    setSellerRequests(r.data||[]);
-    setSellerProfiles(profiles.data||[]);
-    setSellerPrice(String(settings.data?.subscription_price_dzd??0));
-    setSellerDays(String(settings.data?.subscription_duration_days??30));
-    setCcpName(settings.data?.ccp_account_name||'');
-    setCcpNumber(settings.data?.ccp_account_number||'');
-    setPaymentInstructions(settings.data?.payment_instructions||'');
-    setPostalAccountDetails(settings.data?.postal_account_details||'');
-    setBankAccountDetails(settings.data?.bank_account_details||'');
+    const {data,error}=await supabase!.from('seller_profiles')
+      .select('user_id,store_name,contact_phone,status,created_at')
+      .order('created_at',{ascending:false});
+    if(error){setNotice('تعذر تحميل قائمة البائعين.');return;}
+    setSellerProfiles(data||[]);
+    setSellerRequests([]);
   }
   async function openSellerDocument(path:string) {
     const popup=window.open('about:blank','_blank');
@@ -302,21 +293,28 @@ export default function Admin() {
     const {error}=await supabase!.rpc('admin_approve_seller_product',{p_product_id:product.id});
     setSellerBusy(false);
     if(error){
-      const reason=error.message?.includes('SELLER_SUBSCRIPTION_NOT_ACTIVE')
-        ?'لا يمكن نشر المنتج لأن اشتراك البائع غير نشط أو انتهت مدته.'
-        :error.message?.includes('SELLER_PRODUCT_INCOMPLETE')
-          ?'لا يمكن نشر المنتج قبل اكتمال الاسم والسعر والصورة وتوفر قطعة واحدة على الأقل.'
-          :'تعذر نشر المنتج. تحقق من بياناته ثم أعد المحاولة.';
+      const reason=error.message?.includes('SELLER_PRODUCT_INCOMPLETE')
+        ?'لا يمكن النشر قبل اكتمال الاسم والسعر والصورة وتوفر قطعة واحدة على الأقل.'
+        :'تعذر نشر المنتج. تحقق من بياناته وحالة المتجر ثم أعد المحاولة.';
       setNotice(reason);return;
     }
     setNotice('تمت الموافقة على المنتج ونشره في المتجر.');
     await loadProducts();
   }
+  async function rejectSellerProduct(product:Product) {
+    if(!product.seller_id||sellerBusy)return;
+    const reason=window.prompt('اكتب سبب رفض المنتج ليظهر للبائع:');
+    if(reason===null)return;
+    if(!reason.trim()){setNotice('يجب كتابة سبب واضح للرفض.');return;}
+    setSellerBusy(true);
+    const {error}=await supabase!.rpc('admin_reject_seller_product',{p_product_id:product.id,p_reason:reason.trim()});
+    setSellerBusy(false);
+    if(error){setNotice('تعذر رفض المنتج: '+error.message);return;}
+    setNotice('تم رفض المنتج وإرسال سبب الرفض إلى لوحة البائع.');
+    await loadProducts();
+  }
   async function updateSellerStatus(profile:any,activate:boolean) {
     if(sellerBusy)return;
-    if(activate&&(!profile.subscription_expires_at||new Date(profile.subscription_expires_at).getTime()<=Date.now())){
-      setNotice('انتهت مدة اشتراك هذا البائع. يجب أن يرسل طلب تجديد ويتم اعتماده أولاً.');return;
-    }
     if(!window.confirm(activate?'إعادة تفعيل هذا المتجر؟':'إيقاف هذا المتجر مؤقتاً؟'))return;
     setSellerBusy(true);
     const {error}=await supabase!.rpc('admin_set_seller_status',{p_seller_id:profile.user_id,p_status:activate?'active':'suspended'});
@@ -1055,7 +1053,7 @@ export default function Admin() {
         <div className="admin-sidebar-footer"><span className="sidebar-status-dot"></span>يمكنك البدء من الرئيسية؛ باقي الأقسام عند الحاجة.</div>
       </aside>
       <div className="admin-wrap">
-        <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':tab==='sellers'?'إدارة البائعين والاشتراكات':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':tab==='sellers'?'البائعون والاشتراكات':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':tab==='sellers'?'إدارة ملفات البائعين ومراجعة الدفع والهوية وتفعيل الاشتراكات.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
+        <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':tab==='sellers'?'إدارة البائعين ومراجعة المنتجات':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':tab==='sellers'?'البائعون والمنتجات':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':tab==='sellers'?'إدارة ملفات البائعين ومراجعة الدفع والهوية وتفعيل الاشتراكات.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
         {notice && <p className="admin-notice">{notice}</p>}
         {tab==='home' ? <section className="admin-home">
            <div className="admin-home-heading"><div><h2>ماذا تريد أن تفعل؟</h2><p>اختر المهمة مباشرة. كل نوع من الطلبات يبقى منفصلاً عن الآخر.</p></div></div>
@@ -1112,12 +1110,12 @@ export default function Admin() {
           <button type="button" className="admin-product-card-open" aria-label={`عرض طلبات المنتج ${p.name_ar}`} onClick={()=>setSelectedProductId(p.id)}>
             <span className="admin-product-card-media">{p.image_urls?.[0]?<img src={p.image_urls[0]} alt="" loading="lazy"/>:<span>ب</span>}</span>
             <span className="admin-product-card-main">
-              <span className="admin-product-card-title"><span><strong>{p.name_ar}</strong><small>{p.slug}</small></span><span className={'kind-pill '+((p.product_type??'own')==='affiliate'?'affiliate':'own')}>{p.product_type==='affiliate'?'Affiliate':p.supplier_fulfilled?'منتج مورد':'منتجي'}</span>{p.seller_id&&<span className={'kind-pill '+(p.is_published?'own':'affiliate')}>{p.is_published?'منتج بائع · منشور':'منتج بائع · يحتاج مراجعة'}</span>}</span>
+              <span className="admin-product-card-title"><span><strong>{p.name_ar}</strong><small>{p.slug}</small></span><span className={'kind-pill '+((p.product_type??'own')==='affiliate'?'affiliate':'own')}>{p.product_type==='affiliate'?'Affiliate':p.supplier_fulfilled?'منتج مورد':'منتجي'}</span>{p.seller_id&&<span className={'kind-pill '+(p.is_published?'own':p.seller_review_status==='rejected'?'affiliate':'affiliate')}>{p.is_published?'منتج بائع · منشور':p.seller_review_status==='rejected'?'منتج بائع · مرفوض':'منتج بائع · يحتاج مراجعة'}</span>}</span>
               <span className="admin-product-card-meta"><span><small>{p.supplier_fulfilled?'السعر قبل التوصيل':'السعر'}</small><strong>{p.price_dzd?formatPrice(p.price_dzd):'—'}</strong></span>{p.supplier_fulfilled&&<span><small>ربحنا</small><strong>{formatPrice(p.supplier_margin_dzd||0)}</strong></span>}<span><small>{p.product_type==='affiliate'?'نقرات الإحالة':'المخزون'}</small><strong>{p.product_type==='affiliate'?(affiliateClickCounts[p.id]??0):p.stock_quantity}</strong></span><span><small>الصنف</small><strong>{categories.find(c=>c.id===p.category_id)?.name_ar??'غير مصنف'}</strong></span><span><small>الحالة</small><strong className={p.is_published?'published-label':'draft-label'}>{p.auto_hidden_for_stock?'مخفي آلياً':p.is_published?'منشور':'مخفي يدوياً'}</strong></span></span>
               <span className="product-card-hint">عرض جميع الطلبات المرتبطة بهذا المنتج ←</span>
             </span>
           </button>
-          <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button>{p.seller_id&&!p.is_published&&<button type="button" className="primary-button" disabled={sellerBusy} onClick={()=>void approveSellerProduct(p)}>موافقة ونشر</button>}<button type="button" className="edit-product-button" disabled={busy} onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" disabled={busy} onClick={()=>void deleteProduct(p)}>حذف نهائي</button></div>
+          <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button>{p.seller_id&&!p.is_published&&p.seller_review_status!=='rejected'&&<button type="button" className="primary-button" disabled={sellerBusy} onClick={()=>void approveSellerProduct(p)}>موافقة ونشر</button>}<button type="button" className="edit-product-button" disabled={busy} onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" disabled={busy} onClick={()=>void deleteProduct(p)}>حذف نهائي</button></div>
         </article>)}{!visibleProducts.length&&<p className="state">{products.length?'لا توجد منتجات تطابق البحث.':'لا توجد منتجات بعد.'}</p>}</div>}
         <section className="inventory-settings"><h3>إعدادات المخزون والأصناف</h3><div className="inventory-setting-row"><label>مدة السماح بعد نفاد المخزون (بالساعات)<input type="number" min="1" max="720" value={stockGraceHours} onChange={e=>setStockGraceHours(Number(e.target.value))}/></label><button type="button" className="secondary-button" disabled={savingStockSettings} onClick={()=>void saveStockGrace()}>{savingStockSettings?'جارٍ الحفظ...':'حفظ المدة'}</button></div><p className="panel-subtitle">بعد انتهاء المدة يخفي النظام المنتج تلقائياً. عند إعادة توفير المخزون يعود المنتج للظهور إذا كان منشوراً قبل نفاده.</p><div className="inventory-setting-row"><label>إضافة صنف جديد<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="اسم الصنف"/></label><button type="button" className="secondary-button" onClick={()=>void addCategory()}>إضافة الصنف</button></div><div className="category-admin-list">{categories.map(c=><div key={c.id}><strong>{c.name_ar}</strong><button type="button" className="secondary-button" onClick={()=>void toggleCategory(c)}>{c.is_active?'إيقاف':'تفعيل'}</button></div>)}</div></section>
       </section> : tab==='orders' ? <section className="admin-panel">
@@ -1143,34 +1141,27 @@ export default function Admin() {
         </article>)}{!visibleMessages.length&&<p className="state">لا توجد رسائل في هذا التصنيف.</p>}</div>
       </section> : tab==='sellers' ? <section className="admin-panel seller-admin-panel">
         <section className="knowledge-section">
-          <div className="knowledge-section-head"><div><h3>إعدادات الاشتراك</h3><p>تظهر هذه البيانات للبائع قبل رفع إثبات الدفع.</p></div></div>
-          <form className="knowledge-form" onSubmit={saveMarketplaceSettings}>
-            <label>سعر الاشتراك بالدينار<input type="number" min="0" step="1" value={sellerPrice} onChange={e=>setSellerPrice(e.target.value)}/></label>
-            <label>مدة الاشتراك بالأيام<input type="number" min="1" max="3650" value={sellerDays} onChange={e=>setSellerDays(e.target.value)}/></label>
-            <label>اسم صاحب الحساب<input value={ccpName} onChange={e=>setCcpName(e.target.value)}/></label>
-            <label>رقم الحساب / CCP / RIB<input value={ccpNumber} onChange={e=>setCcpNumber(e.target.value)}/></label>
-            <label className="wide">بيانات التحويل البريدي<textarea rows={3} value={postalAccountDetails} onChange={e=>setPostalAccountDetails(e.target.value)} placeholder="رقم الحساب، المفتاح، اسم صاحب الحساب..."/></label>
-            <label className="wide">بيانات التحويل البنكي<textarea rows={3} value={bankAccountDetails} onChange={e=>setBankAccountDetails(e.target.value)} placeholder="اسم البنك، رقم الحساب أو RIB، اسم صاحب الحساب..."/></label>
-            <label className="wide">تعليمات الدفع<textarea rows={3} value={paymentInstructions} onChange={e=>setPaymentInstructions(e.target.value)}/></label>
-            <div className="knowledge-actions wide"><button className="primary-button" disabled={sellerBusy}>حفظ إعدادات الاشتراك</button></div>
-          </form>
+          <div className="knowledge-section-head"><div><h3>منتجات تنتظر الموافقة</h3><p>{products.filter(p=>Boolean(p.seller_id)&&!p.is_published&&p.seller_review_status!=='rejected').length} منتجاً قيد المراجعة · لا يظهر أي منها للزبائن قبل الموافقة.</p></div><button type="button" className="secondary-button" onClick={()=>{void loadProducts();void loadSellerRequests();}}>تحديث</button></div>
+          <div className="seller-admin-list">{products.filter(p=>Boolean(p.seller_id)&&!p.is_published&&p.seller_review_status!=='rejected').map(p=><article className="seller-admin-request" key={p.id}>
+            <div className="seller-admin-request-head"><div><strong>{p.name_ar}</strong><small>{formatPrice(p.price_dzd)} · المخزون {p.stock_quantity} · أضيف {new Date(p.created_at).toLocaleDateString('ar-DZ')}</small></div><span>بانتظار المراجعة</span></div>
+            {p.image_urls?.[0]&&<img src={p.image_urls[0]} alt={p.name_ar} style={{width:112,height:112,objectFit:'contain',borderRadius:12,background:'#f7f7f8'}}/>}
+            {p.description_ar&&<p>{p.description_ar}</p>}
+            <div className="seller-admin-actions"><button type="button" className="primary-button" disabled={sellerBusy} onClick={()=>void approveSellerProduct(p)}>موافقة ونشر</button><button type="button" className="delete-product-button" disabled={sellerBusy} onClick={()=>void rejectSellerProduct(p)}>رفض مع السبب</button><button type="button" className="secondary-button" onClick={()=>startEdit(p)}>مراجعة التفاصيل</button></div>
+          </article>)}{!products.some(p=>Boolean(p.seller_id)&&!p.is_published&&p.seller_review_status!=='rejected')&&<p className="state">لا توجد منتجات تنتظر الموافقة حالياً.</p>}</div>
         </section>
         <section className="knowledge-section">
-          <div className="knowledge-section-head"><div><h3>البائعون المسجلون</h3><p>{sellerProfiles.length} متجر مسجل · {sellerProfiles.filter(x=>x.status==='active'&&x.subscription_status==='active'&&x.subscription_expires_at&&new Date(x.subscription_expires_at).getTime()>Date.now()).length} اشتراك نشط</p></div><button type="button" className="secondary-button" onClick={()=>void loadSellerRequests()}>تحديث</button></div>
+          <div className="knowledge-section-head"><div><h3>البائعون المسجلون</h3><p>{sellerProfiles.length} متجر مسجل · الاشتراك والدفع غير مطلوبين حالياً.</p></div><button type="button" className="secondary-button" onClick={()=>void loadSellerRequests()}>تحديث القائمة</button></div>
           <div className="seller-admin-list">{sellerProfiles.map(p=><article className="seller-admin-request" key={p.user_id}>
-            <div className="seller-admin-request-head"><div><strong>{p.store_name}</strong><small>{p.contact_phone||'—'} · {p.subscription_expires_at?'ينتهي '+new Date(p.subscription_expires_at).toLocaleDateString('ar-DZ'):'لا يوجد تاريخ انتهاء'}</small></div><span>{p.status==='active'?'نشط':p.status==='suspended'?'موقوف':p.status==='rejected'?'مرفوض':'قيد المراجعة'} · {p.subscription_expires_at&&new Date(p.subscription_expires_at).getTime()<=Date.now()?'اشتراك منتهي':p.subscription_status==='active'?'اشتراك نشط':p.subscription_status==='expired'?'منتهي':p.subscription_status==='pending'?'بانتظار الدفع':p.subscription_status}</span></div>
+            <div className="seller-admin-request-head"><div><strong>{p.store_name}</strong><small>{p.contact_phone||'لم يضف رقم هاتف'} · {new Date(p.created_at).toLocaleDateString('ar-DZ')}</small></div><span>{p.status==='active'?'متجر نشط':p.status==='suspended'?'متجر موقوف':'حالة: '+p.status}</span></div>
             {(p.status==='active'||p.status==='suspended')&&<div className="seller-admin-actions"><button type="button" className={p.status==='active'?'delete-product-button':'primary-button'} disabled={sellerBusy} onClick={()=>void updateSellerStatus(p,p.status==='suspended')}>{p.status==='active'?'إيقاف المتجر':'إعادة تفعيل المتجر'}</button></div>}
           </article>)}{!sellerProfiles.length&&<p className="state">لا يوجد بائعون مسجلون بعد.</p>}</div>
         </section>
         <section className="knowledge-section">
-          <div className="knowledge-section-head"><div><h3>طلبات الاشتراك</h3><p>{sellerRequests.filter(x=>x.status==='pending').length} طلبات تنتظر المراجعة</p></div><button className="secondary-button" type="button" onClick={()=>void loadSellerRequests()}>تحديث</button></div>
-          <div className="seller-admin-list">{sellerRequests.map(r=><article className="seller-admin-request" key={r.id}>
-            <div className="seller-admin-request-head"><div><strong>{r.seller_profiles?.store_name||'متجر دون اسم'}</strong><small>{r.seller_profiles?.contact_phone||'—'} · {new Date(r.created_at).toLocaleString('ar-DZ')}</small></div><span>{r.status==='pending'?'قيد المراجعة':r.status==='approved'?'مقبول':'مرفوض'}</span></div>
-            <p>طريقة الدفع: {r.payment_method==='ccp'?'CCP / بريد الجزائر':r.payment_method==='postal_transfer'?'تحويل بريدي':r.payment_method==='bank_transfer'?'تحويل بنكي':r.payment_method} {r.payment_reference?'· المرجع: '+r.payment_reference:''}</p>
-            <div className="seller-admin-docs"><button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.proof_path)}>فتح إثبات الدفع</button>{r.status==='pending'&&<button type="button" className="secondary-button" onClick={()=>void openSellerDocument(r.identity_path)}>فتح بطاقة الهوية</button>}</div>
-            {r.admin_note&&<p>ملاحظة الإدارة: {r.admin_note}</p>}
-            {r.status==='pending'&&<div className="seller-admin-actions"><button type="button" className="primary-button" disabled={sellerBusy} onClick={()=>void reviewSellerRequest(r,true)}>موافقة وتفعيل</button><button type="button" className="delete-product-button" disabled={sellerBusy} onClick={()=>void reviewSellerRequest(r,false)}>رفض الطلب</button></div>}
-          </article>)}{!sellerRequests.length&&<p className="state">لا توجد طلبات اشتراك حالياً.</p>}</div>
+          <div className="knowledge-section-head"><div><h3>منتجات مرفوضة</h3><p>يمكن للبائع تعديل المنتج وإعادة إرساله للمراجعة.</p></div></div>
+          <div className="seller-admin-list">{products.filter(p=>Boolean(p.seller_id)&&!p.is_published&&p.seller_review_status==='rejected').map(p=><article className="seller-admin-request" key={p.id}>
+            <div className="seller-admin-request-head"><div><strong>{p.name_ar}</strong><small>{formatPrice(p.price_dzd)}</small></div><span>مرفوض</span></div>
+            <p>سبب الرفض: {p.seller_review_note||'لم يسجل سبب.'}</p>
+          </article>)}{!products.some(p=>Boolean(p.seller_id)&&!p.is_published&&p.seller_review_status==='rejected')&&<p className="state">لا توجد منتجات مرفوضة.</p>}</div>
         </section>
       </section> : tab==='analytics' ? <section className="admin-panel analytics-center">
         <div className="knowledge-intro"><div><span className="eyebrow">BARAKA INTELLIGENCE</span><h2>التحليلات الذكية</h2><p>قراءة تشغيلية لآخر 30 يوماً من الطلبات والرسائل والمخزون. الأرقام مبنية على بيانات المتجر المحمّلة ولا تتضمن تخمينات.</p></div><button type="button" className="secondary-button" onClick={()=>{void loadProducts();void loadOrders();void loadCustomerMessages();}}>تحديث البيانات</button></div>
