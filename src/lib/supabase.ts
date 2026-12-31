@@ -35,6 +35,7 @@ export type Product = {
   supplier_margin_dzd?: number | null;
   supplier_product_code?: string | null;
   purchase_cost_dzd?: number | null;
+  created_at: string;
 };
 
 export const formatPrice = (price: number) =>
