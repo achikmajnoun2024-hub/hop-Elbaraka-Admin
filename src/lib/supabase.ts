@@ -11,6 +11,8 @@ export const supabase = isSupabaseConfigured
 export type Product = {
   id: string;
   seller_id?: string | null;
+  seller_review_status?: 'pending' | 'approved' | 'rejected';
+  seller_review_note?: string | null;
   slug: string;
   name_ar: string;
   name_fr: string | null;
