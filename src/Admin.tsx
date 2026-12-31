@@ -1060,7 +1060,7 @@ export default function Admin() {
            <div className="admin-shortcuts">
              <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('all');setFilter('all');setReviewFilter('all');setSupplierTrackingFilter('all');}}><span>▤</span><strong>متابعة الطلبات</strong><small>{orders.length} طلب · {orders.filter(o=>o.status==='pending').length} بانتظار التأكيد</small><b>فتح الطلبات ←</b></button>
              <button type="button" onClick={()=>{setTab('products');setSelectedProductId(null);}}><span>▦</span><strong>إدارة المنتجات</strong><small>{products.length} منتج في الكتالوج</small><b>فتح المنتجات ←</b></button>
-             <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>♙</span><strong>إدارة البائعين</strong><small>${sellerRequests.filter(r=>r.status==='pending').length} طلب اشتراك ينتظر المراجعة · ${products.filter(p=>Boolean(p.seller_id)&&!p.is_published).length} منتج بائع ينتظر النشر</small><b>فتح البائعين ←</b></button>
+             <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>♙</span><strong>إدارة البائعين</strong><small>{products.filter(p=>Boolean(p.seller_id)&&!p.is_published&&p.seller_review_status!=='rejected').length} منتجاً ينتظر موافقة الإدارة</small><b>فتح البائعين ←</b></button>
            </div>
            <div className="admin-home-heading"><div><h2>ما يحتاج إلى انتباهك</h2><p>تنبيهات للمراجعة فقط؛ النظام لا يغيّر حالة الطلب تلقائياً.</p></div></div>
            <div className="admin-stats seller-home-stats">
@@ -1072,7 +1072,7 @@ export default function Admin() {
              <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('supplier');setSupplierTrackingFilter('awaiting_copy');setFilter('all');setReviewFilter('all');}}><span>المورد: بانتظار النسخ</span><strong>{supplierAwaitingCopy.length}</strong><small>بدء معالجة الطلب</small></button>
              <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('supplier');setSupplierTrackingFilter('copied');setFilter('all');setReviewFilter('all');}}><span>المورد: تم نسخ البيانات</span><strong>{supplierCopied.length}</strong><small>إرسالها للمورد</small></button>
              <button type="button" onClick={()=>{setTab('orders');setOrderSourceFilter('supplier');setSupplierTrackingFilter('submitted');setFilter('all');setReviewFilter('all');}}><span>المورد: بانتظار تأكيده</span><strong>{supplierSubmitted.length}</strong><small>متابعة تأكيد المورد</small></button>
-             <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>اشتراكات تنتهي خلال 7 أيام</span><strong>{expiringSellerProfiles.length}</strong><small>فتح إدارة البائعين</small></button>
+             <button type="button" onClick={()=>{setTab('sellers');void loadSellerRequests();}}><span>منتجات بائعين تنتظر المراجعة</span><strong>{products.filter(p=>Boolean(p.seller_id)&&!p.is_published&&p.seller_review_status!=='rejected').length}</strong><small>فتح مراجعة المنتجات</small></button>
            </div>
            <p className="panel-subtitle">معلومة: طلبات المورد لا تخصم من مخزون منتجات البركة الخاصة، وطلبات البائعين لها متابعة مستقلة.</p>
          </section> : tab==='products' ? <section className="admin-panel">
