@@ -1064,7 +1064,7 @@ export default function Admin() {
                 ? <span><strong>{formatPrice(source.ownRecordedGrossMargin ?? 0)}</strong><small>هامش إجمالي محسوب على {source.ownCostRecordedUnits ?? 0} قطعة · تكلفة مسجلة {formatPrice(source.ownRecordedCost ?? 0)} · تكلفة ناقصة لـ {source.ownCostMissingUnits ?? 0} قطعة</small></span>
                 : <span><strong>غير محسوب</strong><small>عمولة المنصة للبائعين غير محددة</small></span>}
           </div>)}</div>
-          <p className="panel-subtitle">هامش منتجات البركة المعروض إجمالي للقطع التي سُجلت تكلفتها فقط، وليس ربحاً صافياً؛ القطع ذات التكلفة الناقصة مستثناة. عمولة البائعين لا تُحسب قبل تحديد سياسة المنصة. رسوم التوصيل مفصولة عن قيمة المنتجات ولا تُعتبر ربحاً صافياً تلقائياً.</p>
+          <p className="panel-subtitle">هامش منتجات البركة المعروض إجمالي للقطع التي سُجلت تكلفتها فقط، وليس ربحاً صافياً؛ القطع ذات التكلفة الناقصة مستثناة. رسوم التوصيل مفصولة عن قيمة المنتجات ولا تُعتبر ربحاً صافياً تلقائياً.</p>
         </section>
         <section className="analytics-section"><h3>اقتراحات تشغيلية</h3><p className="panel-subtitle">ملاحظات آلية قابلة للتحقق؛ لا تغيّر أي بيانات.</p><div className="analytics-insights">{storeAnalytics.insights.map(item=><article key={item.key}><strong>{item.title}</strong><p>{item.detail}</p></article>)}{!storeAnalytics.insights.length&&<p className="state">لا توجد تنبيهات كافية حالياً. استمر في جمع البيانات.</p>}</div></section>
         <div className="analytics-columns">
