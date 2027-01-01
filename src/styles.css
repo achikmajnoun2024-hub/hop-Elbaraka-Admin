@@ -866,3 +866,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .supplier-rate-row>strong{grid-column:1/-1}
  .supplier-rate-row>div{grid-column:1/-1}
 }
+
+
+.supplier-image-picker{display:grid;gap:8px;padding:13px;border:1px dashed #d7a6ad;border-radius:12px;background:#fff8f8;color:#7a3944;font-size:13px;font-weight:700}
+.supplier-image-picker input{width:100%;min-height:42px;padding:8px;border:1px solid #ead5d8;border-radius:9px;background:#fff;color:#34343a;font:inherit}
