@@ -59,7 +59,9 @@ export default function SupplierManagement() {
   const id=result.data.id;setEditingSupplier(false);setNotice('تم حفظ بيانات المورد.');await loadSuppliers(id);
  }
  async function toggleSupplier(){
-  if(!selected)return;setBusy(true);
+  if(!selected)return;
+  if(!window.confirm((selected.is_active?'إيقاف':'تفعيل')+' المورد '+selected.name+'؟ تغيير الحالة لا يخفي المنتجات المنشورة تلقائياً ولا يلغي الطلبات الحالية.'))return;
+  setBusy(true);
   const {error}=await supabase!.from('suppliers').update({is_active:!selected.is_active,updated_at:new Date().toISOString()}).eq('id',selected.id);
   setBusy(false);if(error){setNotice('تعذر تغيير حالة المورد.');return;}setNotice('تم تحديث حالة المورد.');await loadSuppliers(selected.id);
  }
