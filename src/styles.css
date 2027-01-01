@@ -901,3 +901,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .supplier-rate-row>strong,.supplier-rate-row>div{grid-column:auto}
  .supplier-rate-address{grid-column:auto}
 }
+
+.wizard-video-preview{display:grid;gap:10px;max-width:520px}.wizard-video-preview video{display:block;width:100%;max-height:300px;aspect-ratio:16/9;object-fit:contain;background:#111;border-radius:10px}.wizard-video-preview>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.wizard-video-preview span{font-size:12px;color:var(--muted)}.wizard-video-preview button{border:0;background:transparent;color:#b33d35;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
