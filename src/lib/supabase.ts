@@ -21,6 +21,7 @@ export type Product = {
   price_dzd: number;
   compare_at_price_dzd: number | null;
   image_urls: string[];
+  product_video_url?: string | null;
   stock_quantity: number;
   is_published: boolean;
   category_id?: string | null;
