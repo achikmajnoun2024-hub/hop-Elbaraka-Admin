@@ -881,3 +881,23 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .supplier-image-review-card label{display:flex;flex-direction:column;gap:5px;font-size:13px}
 .supplier-image-review-card select{width:100%;min-width:0}
 @media(max-width:600px){.supplier-image-review{grid-template-columns:1fr}.supplier-image-review-card>img{width:76px;height:76px;flex-basis:76px}}
+
+/* Clear supplier-specific sections and delivery layout */
+
+.supplier-detail-tabs{display:flex;gap:8px;flex-wrap:wrap;padding:5px;border:1px solid #e9e9ec;border-radius:13px;background:#f8f8fa}
+.supplier-detail-tabs button{display:flex;align-items:center;gap:8px;padding:10px 15px;border:1px solid transparent;border-radius:9px;background:transparent;color:#555b66;font:inherit;font-size:13px;font-weight:700}
+.supplier-detail-tabs button.active{border-color:#f0c4cb;background:#fff;color:#9c3444;box-shadow:0 2px 8px #00000008}
+.supplier-detail-tabs button span{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:20px;background:#eeeef1;color:#4c5058;font-size:11px}
+.supplier-rate-add{grid-template-columns:repeat(2,minmax(0,1fr))}
+.supplier-rate-add>button{grid-column:1/-1}
+.supplier-rate-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.supplier-rate-row>strong,.supplier-rate-row>div{grid-column:1/-1}
+.supplier-rate-address{grid-column:1/-1}
+.supplier-rate-available{align-self:center}
+@media(min-width:1000px){
+ .supplier-rate-add{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .supplier-rate-add>button{grid-column:auto}
+ .supplier-rate-row{grid-template-columns:100px repeat(2,minmax(90px,.7fr)) minmax(100px,.8fr) minmax(160px,1.5fr) auto auto}
+ .supplier-rate-row>strong,.supplier-rate-row>div{grid-column:auto}
+ .supplier-rate-address{grid-column:auto}
+}
