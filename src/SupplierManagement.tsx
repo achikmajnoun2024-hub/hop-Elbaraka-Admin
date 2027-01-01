@@ -4,7 +4,7 @@ import { supabase, formatPrice } from './lib/supabase';
 type Supplier = { id:string; name:string; slug:string; delivery_service:string; is_active:boolean };
 type Rate = { wilaya:string; home_fee_dzd:number|null; office_fee_dzd:number|null; delivery_days:string|null; is_available:boolean; office_address:string|null };
 type SupplierProduct = { id:string; name_ar:string; price_dzd:number; stock_quantity:number; supplier_id:string|null; supplier_fulfilled:boolean; supplier_cost_dzd:number|null; supplier_margin_dzd:number|null; supplier_product_code:string|null; is_published:boolean };
-type SupplierOrder = { id:string; order_number:number; product_id:string|null; product_name?:string; customer_name:string; customer_phone:string; wilaya:string; quantity:number; total_price_dzd:number; status:string; supplier_id?:string|null; supplier_product_code?:string|null; supplier_cost_dzd?:number|null; supplier_margin_dzd?:number|null; created_at:string };
+type SupplierOrder = { id:string; order_number:number; product_id:string|null; product_name?:string; customer_name:string; customer_phone:string; wilaya:string; quantity:number; total_price_dzd:number; status:string; supplier_id?:string|null; supplier_product_code?:string|null; supplier_cost_dzd?:number|null; supplier_margin_dzd?:number|null; created_at:string; products?:{name_ar:string;slug:string}|null };
 const wilayas = ['أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة','تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة','سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة','وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة','سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تقرت','المغير','المنيعة','أولاد جلال','بني عباس','عين صالح','عين قزام','جانت','برج باجي مختار','تيميمون'];
 
 export default function SupplierManagement() {
@@ -36,7 +36,7 @@ export default function SupplierManagement() {
   if(!id)return;
   const [r,p,o]=await Promise.all([
    supabase!.from('supplier_delivery_rates').select('wilaya,home_fee_dzd,office_fee_dzd,delivery_days,is_available,office_address').eq('supplier_id',id).order('wilaya'),
-   supabase!.from('products').select('id,name_ar,price_dzd,stock_quantity,supplier_id,supplier_fulfilled,supplier_cost_dzd,supplier_margin_dzd,supplier_product_code,is_published').order('created_at',{ascending:false}),
+   supabase!.rpc('admin_get_products',{p_offset:0,p_limit:500}),
    supabase!.rpc('admin_get_orders')
   ]);
   if(r.error||p.error||o.error){setNotice('تعذر تحميل بعض تفاصيل المورد. حدّث الصفحة أو تحقق من صلاحيات الإدارة.');return;}
@@ -50,7 +50,7 @@ export default function SupplierManagement() {
  async function saveSupplier(){
   const clean=name.trim();if(clean.length<2){setNotice('أدخل اسماً واضحاً للمورد.');return;}
   setBusy(true);setNotice('');
-  const slug=clean.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'supplier';
+  const slug=clean.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Date.now().toString(36);
   const result=selectedId
    ? await supabase!.from('suppliers').update({name:clean,delivery_service:service,updated_at:new Date().toISOString()}).eq('id',selectedId).select('id').maybeSingle()
    : await supabase!.from('suppliers').insert({name:clean,slug,delivery_service:service,is_active:true}).select('id').single();
