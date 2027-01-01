@@ -127,12 +127,14 @@ export default function SupplierManagement() {
     grouped.set(product.id,[...(grouped.get(product.id)||[]),publicData.publicUrl]);
    }
    for(const [productId,newUrls] of grouped){
-    const {data:product,error:readError}=await supabase!.from('products').select('image_urls').eq('id',productId).eq('supplier_id',supplier.id).single();
-    if(readError||!product)throw new Error('تم رفع الصور لكن تعذر قراءة صور المنتج لربطها.');
+    const {data:product,error:readError}=await supabase!.from('products').select('id,image_urls,supplier_id').eq('id',productId).maybeSingle();
+    if(readError)throw new Error('تم رفع الصور لكن تعذرت قراءة بيانات المنتج: '+readError.message);
+    if(!product||product.supplier_id!==supplier.id)throw new Error('تم رفع الصور لكن المنتج المحدد لا ينتمي إلى هذا المورد. أعد تحميل قائمة المنتجات ثم حاول مجدداً.');
     const existing=Array.isArray(product.image_urls)?product.image_urls.filter((url:string)=>typeof url==='string'):[];
     const merged=[...existing,...newUrls.filter(url=>!existing.includes(url))];
-    const {error:updateError}=await supabase!.from('products').update({image_urls:merged}).eq('id',productId).eq('supplier_id',supplier.id);
-    if(updateError)throw new Error('تم رفع الصور لكن تعذر ربطها بالمنتج: '+updateError.message);
+    const {data:updated,error:updateError}=await supabase!.from('products').update({image_urls:merged}).eq('id',productId).select('id,image_urls').maybeSingle();
+    if(updateError)throw new Error('تم رفع الصور لكن قاعدة البيانات رفضت ربطها: '+updateError.message);
+    if(!updated)throw new Error('تم رفع الصور لكن لم يتم تحديث سجل المنتج. تحقق من صلاحية حساب الإدارة ثم أعد المحاولة؛ لم يتم حذف الصور المرفوعة.');
    }
    pendingImages.forEach(item=>URL.revokeObjectURL(item.preview));setPendingImages([]);
    setImageNotice('تم رفع وربط '+pendingImages.length+' صورة بالمنتجات التي اخترتها. لم يتم نشر أو تغيير حالة أي منتج.');
