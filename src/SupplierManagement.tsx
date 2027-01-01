@@ -36,12 +36,12 @@ export default function SupplierManagement() {
   if(!id)return;
   const [r,p,o]=await Promise.all([
    supabase!.from('supplier_delivery_rates').select('wilaya,home_fee_dzd,office_fee_dzd,delivery_days,is_available,office_address').eq('supplier_id',id).order('wilaya'),
-   supabase!.from('products').select('id,name_ar,price_dzd,stock_quantity,supplier_id,supplier_fulfilled,supplier_cost_dzd,supplier_margin_dzd,supplier_product_code,is_published').eq('supplier_id',id).order('created_at',{ascending:false}),
+   supabase!.from('products').select('id,name_ar,price_dzd,stock_quantity,supplier_id,supplier_fulfilled,supplier_cost_dzd,supplier_margin_dzd,supplier_product_code,is_published').order('created_at',{ascending:false}),
    supabase!.rpc('admin_get_orders')
   ]);
   if(r.error||p.error||o.error){setNotice('تعذر تحميل بعض تفاصيل المورد. حدّث الصفحة أو تحقق من صلاحيات الإدارة.');return;}
   setRates((r.data??[]) as Rate[]);setProducts((p.data??[]) as SupplierProduct[]);
-  setOrders(((o.data??[]) as SupplierOrder[]).filter(x=>x.supplier_id===id));
+  setOrders(((o.data??[]) as SupplierOrder[]).filter(x=>x.supplier_id===id).map(x=>({...x,product_name:x.products?.name_ar})));
  }
  useEffect(()=>{void loadSuppliers();},[]);
  useEffect(()=>{if(selectedId)void loadDetails(selectedId);else{setRates([]);setProducts([]);setOrders([]);}},[selectedId]);
