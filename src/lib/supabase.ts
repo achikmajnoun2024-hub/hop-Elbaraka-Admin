@@ -31,6 +31,7 @@ export type Product = {
   affiliate_network: string | null;
   affiliate_commission_percent: number | null;
   supplier_fulfilled?: boolean;
+  supplier_id?: string | null;
   supplier_cost_dzd?: number | null;
   supplier_margin_dzd?: number | null;
   supplier_product_code?: string | null;
