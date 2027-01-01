@@ -3,6 +3,7 @@ import { supabase, formatPrice } from './lib/supabase';
 
 type Supplier = { id:string; name:string; slug:string; delivery_service:string; is_active:boolean };
 type Rate = { wilaya:string; home_fee_dzd:number|null; office_fee_dzd:number|null; delivery_days:string|null; is_available:boolean; office_address:string|null };
+type PendingSupplierImage = { file:File; productId:string; preview:string };
 type SupplierProduct = { id:string; name_ar:string; price_dzd:number; stock_quantity:number; supplier_id:string|null; supplier_fulfilled:boolean; supplier_cost_dzd:number|null; supplier_margin_dzd:number|null; supplier_product_code:string|null; supplier_stock_quantity:number|null; product_type:'own'|'affiliate'; is_published:boolean };
 type SupplierOrder = { id:string; order_number:number; product_id:string|null; product_name?:string; customer_name:string; customer_phone:string; wilaya:string; quantity:number; total_price_dzd:number; status:string; supplier_id?:string|null; supplier_product_code?:string|null; supplier_cost_dzd?:number|null; supplier_margin_dzd?:number|null; created_at:string; products?:{name_ar:string;slug:string}|null };
 const wilayas = ['أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة','تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة','سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة','وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة','سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تقرت','المغير','المنيعة','أولاد جلال','بني عباس','عين صالح','عين قزام','جانت','برج باجي مختار','تيميمون'];
@@ -24,6 +25,7 @@ export default function SupplierManagement() {
  const [notice,setNotice]=useState('');
  const [imageBusy,setImageBusy]=useState(false);
  const [imageNotice,setImageNotice]=useState('');
+ const [pendingImages,setPendingImages]=useState<PendingSupplierImage[]>([]);
  const selected=suppliers.find(s=>s.id===selectedId)??null;
  const supplierProducts=useMemo(()=>products.filter(p=>p.supplier_id===selectedId),[products,selectedId]);
  const supplierOrders=useMemo(()=>orders.filter(o=>o.supplier_id===selectedId),[orders,selectedId]);
@@ -91,40 +93,51 @@ export default function SupplierManagement() {
   const rate:Rate={wilaya:newWilaya,home_fee_dzd:newHome===''?null:Number(newHome),office_fee_dzd:newOffice===''?null:Number(newOffice),delivery_days:newDays,is_available:true,office_address:null};
   await saveRate(rate);setNewWilaya('');setNewHome('');setNewOffice('');setNewDays('');
  }
- async function importSupplierImages(files:FileList|null){
+ function selectSupplierImages(files:FileList|null){
   if(!files?.length)return;
-  const expected=['NL-354-01.jpg','NL-354-02.jpg','NL-309-01.jpg','NL-309-02.jpg','NL-281-01.jpg','NL-237-01.jpg','NL-180-01.jpg'];
-  const selected=Array.from(files);
-  const byName=new Map(selected.map(file=>[file.name,file]));
-  const missing=expected.filter(fileName=>!byName.has(fileName));
-  const extra=selected.filter(file=>!expected.includes(file.name));
-  if(missing.length||extra.length){setImageNotice('اختر الصور السبع من الملف المضغوط مع إبقاء أسمائها كما هي. الصور الناقصة: '+(missing.join('، ')||'لا يوجد')+'.');return;}
-  setImageBusy(true);setImageNotice('جارٍ رفع الصور وربطها بمنتجات المورد...');
+  const accepted=Array.from(files).filter(file=>file.type.startsWith('image/'));
+  const rejected=files.length-accepted.length;
+  if(!accepted.length){setImageNotice('لم يتم العثور على ملفات صور صالحة. اختر صوراً بصيغ JPG أو PNG أو WEBP وغيرها.');return;}
+  setPendingImages(current=>[...current,...accepted.map(file=>({file,productId:'',preview:URL.createObjectURL(file)}))]);
+  setImageNotice(rejected?('تمت إضافة '+accepted.length+' صورة، وتجاهل '+rejected+' ملف غير صوري.'):'تمت إضافة '+accepted.length+' صورة. اختر المنتج المناسب لكل صورة ثم ارفعها.');
+ }
+ function removePendingImage(index:number){
+  setPendingImages(current=>{const item=current[index];if(item)URL.revokeObjectURL(item.preview);return current.filter((_,i)=>i!==index);});
+ }
+ async function uploadMappedSupplierImages(){
+  if(!pendingImages.length){setImageNotice('أضف الصور أولاً.');return;}
+  if(pendingImages.some(item=>!item.productId)){setImageNotice('حدّد المنتج المناسب لكل صورة قبل الرفع.');return;}
+  setImageBusy(true);setImageNotice('جارٍ رفع الصور وربطها بالمنتجات المحددة...');
   try{
    const {data:authData,error:authError}=await supabase!.auth.getSession();
-   if(authError||!authData.session){setImageNotice('انتهت جلسة الإدارة. سجّل الدخول مجدداً ثم أعد رفع الصور.');return;}
-   const {data:supplier,error:supplierError}=await supabase!.from('suppliers').select('id').eq('slug','baba-algeria').single();
-   if(supplierError||!supplier){setImageNotice('تعذر العثور على سجل Baba Algeria.');return;}
-   const urlsBySku:Record<string,string[]>={};
-   for(const fileName of expected){
-    const file=byName.get(fileName)!;
-    const sku=fileName.slice(0,6);
-    const objectPath='suppliers/baba-algeria/'+sku+'/'+fileName;
-    const {error:uploadError}=await supabase!.storage.from('store-images').upload(objectPath,file,{contentType:'image/jpeg',upsert:true,cacheControl:'31536000'});
-    if(uploadError)throw new Error('تعذر رفع '+fileName+': '+uploadError.message);
+   if(authError||!authData.session)throw new Error('انتهت جلسة الإدارة. سجّل الدخول مجدداً ثم أعد المحاولة.');
+   const {data:supplier,error:supplierError}=await supabase!.from('suppliers').select('id,slug').eq('slug','baba-algeria').single();
+   if(supplierError||!supplier)throw new Error('تعذر العثور على سجل Baba Algeria.');
+   const grouped=new Map<string,string[]>();
+   for(let i=0;i<pendingImages.length;i++){
+    const item=pendingImages[i];
+    const product=supplierProducts.find(p=>p.id===item.productId);
+    if(!product)throw new Error('تعذر تحديد المنتج لإحدى الصور. حدّث الصفحة وأعد الاختيار.');
+    const safeName=item.file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90)||'image';
+    const objectPath='suppliers/'+supplier.slug+'/'+product.supplier_product_code+'/'+Date.now()+'-'+i+'-'+safeName;
+    const {error:uploadError}=await supabase!.storage.from('store-images').upload(objectPath,item.file,{contentType:item.file.type||'application/octet-stream',upsert:false,cacheControl:'31536000'});
+    if(uploadError)throw new Error('تعذر رفع "'+item.file.name+'": '+uploadError.message);
     const {data:publicData}=supabase!.storage.from('store-images').getPublicUrl(objectPath);
-    if(!publicData?.publicUrl)throw new Error('تعذر إنشاء رابط الصورة '+fileName);
-    (urlsBySku[sku]??=[]).push(publicData.publicUrl);
+    if(!publicData?.publicUrl)throw new Error('تعذر إنشاء رابط الصورة "'+item.file.name+'".');
+    grouped.set(product.id,[...(grouped.get(product.id)||[]),publicData.publicUrl]);
    }
-   for(const sku of ['NL-354','NL-309','NL-281','NL-237','NL-180']){
-    const {data:product,error:productError}=await supabase!.from('products').select('id').eq('supplier_id',supplier.id).eq('supplier_product_code',sku).single();
-    if(productError||!product)throw new Error('لم يتم العثور على المنتج '+sku+' لدى المورد.');
-    const {error:updateError}=await supabase!.from('products').update({image_urls:urlsBySku[sku]}).eq('id',product.id).eq('supplier_id',supplier.id);
-    if(updateError)throw new Error('تعذر ربط الصور بالمنتج '+sku+': '+updateError.message);
+   for(const [productId,newUrls] of grouped){
+    const {data:product,error:readError}=await supabase!.from('products').select('image_urls').eq('id',productId).eq('supplier_id',supplier.id).single();
+    if(readError||!product)throw new Error('تم رفع الصور لكن تعذر قراءة صور المنتج لربطها.');
+    const existing=Array.isArray(product.image_urls)?product.image_urls.filter((url:string)=>typeof url==='string'):[];
+    const merged=[...existing,...newUrls.filter(url=>!existing.includes(url))];
+    const {error:updateError}=await supabase!.from('products').update({image_urls:merged}).eq('id',productId).eq('supplier_id',supplier.id);
+    if(updateError)throw new Error('تم رفع الصور لكن تعذر ربطها بالمنتج: '+updateError.message);
    }
-   setImageNotice('تم رفع وربط الصور السبع بنجاح بالمنتجات الخمسة. بقيت المنتجات مسودات ولم يتم نشرها.');
+   pendingImages.forEach(item=>URL.revokeObjectURL(item.preview));setPendingImages([]);
+   setImageNotice('تم رفع وربط '+pendingImages.length+' صورة بالمنتجات التي اخترتها. لم يتم نشر أو تغيير حالة أي منتج.');
    await loadDetails(selectedId);
-  }catch(error){setImageNotice(error instanceof Error?error.message:'حدث خطأ أثناء استيراد الصور.');}
+  }catch(error){setImageNotice(error instanceof Error?error.message:'حدث خطأ أثناء رفع الصور.');}
   finally{setImageBusy(false);}
  }
  async function assignProduct(p:SupplierProduct,code:string,cost:string,margin:string,stock:string){
@@ -148,7 +161,7 @@ export default function SupplierManagement() {
     {editingSupplier?<section className="supplier-section"><h3>{selectedId?'تعديل بيانات المورد':'إضافة مورد جديد'}</h3><label>اسم المورد<input value={name} onChange={e=>setName(e.target.value)} maxLength={120} placeholder="مثال: مورد جديد"/></label><label>خدمة التوصيل<input value={service} onChange={e=>setService(e.target.value)} maxLength={80} placeholder="Express"/></label><div className="supplier-actions"><button className="primary-button" type="button" disabled={busy} onClick={()=>void saveSupplier()}>حفظ المورد</button><button className="secondary-button" type="button" onClick={()=>setEditingSupplier(false)}>إلغاء</button></div></section>
     :selected?<>
      <section className="supplier-section"><div className="supplier-section-head"><div><h3>{selected.name}</h3><p>{selected.delivery_service} · {selected.is_active?'مورد نشط':'مورد متوقف'} · {supplierProducts.length} منتج · {supplierOrders.length} طلب</p></div><div className="supplier-actions"><button type="button" className="secondary-button" onClick={startEdit}>تعديل</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>void toggleSupplier()}>{selected.is_active?'إيقاف المورد':'تفعيل المورد'}</button><button type="button" className="secondary-button" onClick={()=>void loadDetails(selected.id)}>تحديث</button></div></div></section>
-     {selected.slug==='baba-algeria'&&<section className="supplier-section"><h3>صور منتجات Baba Algeria</h3><p className="panel-subtitle">استيراد الصور الأصلية السبع وربطها تلقائياً برموز NL-354 وNL-309 وNL-281 وNL-237 وNL-180. لن تُنشر المنتجات.</p><label className="supplier-image-picker">اختر الصور السبع من الملف المستخرج<input type="file" accept="image/jpeg,.jpg,.jpeg" multiple disabled={imageBusy} onChange={e=>{void importSupplierImages(e.target.files);e.currentTarget.value='';}}/></label>{imageBusy&&<p>جارٍ الاستيراد، لا تغلق الصفحة...</p>}{imageNotice&&<p className="admin-notice">{imageNotice}</p>}</section>}
+     {selected.slug==='baba-algeria'&&<section className="supplier-section"><h3>رفع صور منتجات Baba Algeria</h3><p className="panel-subtitle">اختر أي عدد من الصور وبأي أسماء أو صيغ صور شائعة. بعد اختيارها ستظهر معاينة لكل صورة، ثم تحدد المنتج الذي تنتمي إليه قبل الرفع. يمكن إضافة صور على دفعات، والصور الجديدة تُضاف إلى صور المنتج الحالية.</p><label className="supplier-image-picker">اختيار صور من الجهاز<input type="file" accept="image/*" multiple disabled={imageBusy} onChange={e=>{selectSupplierImages(e.target.files);e.currentTarget.value='';}}/></label>{pendingImages.length>0&&<><p className="panel-subtitle">الصور المختارة: {pendingImages.length} — حدّد المنتج لكل صورة:</p><div className="supplier-image-review">{pendingImages.map((item,index)=><article className="supplier-image-review-card" key={item.preview}><img src={item.preview} alt={item.file.name}/><div><strong>{item.file.name}</strong><small>{Math.round(item.file.size/1024)} KB</small><label>هذا الصورة تخص المنتج<select value={item.productId} disabled={imageBusy} onChange={e=>setPendingImages(current=>current.map((x,i)=>i===index?{...x,productId:e.target.value}:x))}><option value="">اختر المنتج</option>{supplierProducts.map(p=><option key={p.id} value={p.id}>{p.name_ar} · {p.supplier_product_code||'بدون رمز'}</option>)}</select></label><button type="button" className="secondary-button" disabled={imageBusy} onClick={()=>removePendingImage(index)}>إزالة الصورة</button></div></article>)}</div><div className="supplier-actions"><button type="button" className="primary-button" disabled={imageBusy||pendingImages.some(x=>!x.productId)} onClick={()=>void uploadMappedSupplierImages()}>{imageBusy?'جارٍ الرفع...':'رفع الصور وربطها بالمنتجات'}</button><button type="button" className="secondary-button" disabled={imageBusy} onClick={()=>{pendingImages.forEach(x=>URL.revokeObjectURL(x.preview));setPendingImages([]);}}>إلغاء الصور المختارة</button></div></>}{imageBusy&&<p>يرجى إبقاء الصفحة مفتوحة حتى انتهاء الرفع...</p>}{imageNotice&&<p className="admin-notice">{imageNotice}</p>}</section>}
      <section className="supplier-section"><h3>منتجات هذا المورد</h3><p className="panel-subtitle">البيانات التالية داخلية ولا تظهر للزبائن.</p><div className="supplier-products">{supplierProducts.map(p=><SupplierProductRow key={p.id} product={p} busy={busy} onSave={(code,cost,margin,stock)=>void assignProduct(p,code,cost,margin,stock)} onUnlink={()=>void unlinkProduct(p)}/>)}</div>{!supplierProducts.length&&<p className="state">لا توجد منتجات مرتبطة بهذا المورد بعد. اربط منتجاً من القائمة التالية.</p>}</section>
      <section className="supplier-section"><h3>ربط منتج موجود بهذا المورد</h3><div className="supplier-unlinked">{products.filter(p=>!p.supplier_id&&p.supplier_fulfilled&&p.product_type==='own').map(p=><SupplierProductRow key={p.id} product={p} busy={busy} onSave={(code,cost,margin,stock)=>void assignProduct(p,code,cost,margin,stock)} compact/>)}{!products.some(p=>!p.supplier_id&&p.supplier_fulfilled&&p.product_type==='own')&&<p className="state">لا توجد منتجات غير مرتبطة حالياً.</p>}</div></section>
      <section className="supplier-section"><div className="supplier-section-head"><div><h3>أسعار التوصيل حسب الولاية</h3><p className="panel-subtitle">{rates.length} ولاية مسجلة لهذا المورد. كل مورد يحتفظ بجدوله المستقل.</p></div></div>
