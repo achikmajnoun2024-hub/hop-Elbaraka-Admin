@@ -8,6 +8,7 @@ import { classifyProductCategory, createCategorySlug } from './categoryRules.js'
 import { preserveAutoHiddenForStock } from './productVisibility.js';
 import { canConfirmOrder, canTransitionOrderStatus } from './orderWorkflow.js';
 import type { Product } from './lib/supabase';
+import SupplierManagement from './SupplierManagement';
 
 const storeUrl = import.meta.env.VITE_STORE_URL || 'https://achikmajnoun2024-hub.github.io/Shop-Elbaraka/';
 
@@ -90,7 +91,7 @@ export default function Admin() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState('');
-  const [tab, setTab] = useState<'home'|'products'|'orders'|'messages'|'knowledge'|'analytics'>('home');
+  const [tab, setTab] = useState<'home'|'products'|'orders'|'messages'|'knowledge'|'analytics'|'suppliers'>('home');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories,setCategories]=useState<{id:string;name_ar:string;slug:string;sort_order:number;is_active:boolean}[]>([]);
   const [categoryName,setCategoryName]=useState('');
@@ -950,6 +951,7 @@ export default function Admin() {
         <button className={tab==='home'?'active':''} onClick={()=>setTab('home')}><span>⌂</span>الرئيسية</button>
         <button className={tab==='orders'?'active':''} onClick={()=>{setTab('orders');setSelectedProductId(null);}}><span>▤</span>الطلبات ومتابعتها</button>
         <button className={tab==='products'?'active':''} onClick={()=>{setTab('products');setSelectedProductId(null);}}><span>▦</span>منتجات المتجر</button>
+        <button className={tab==='suppliers'?'active':''} onClick={()=>setTab('suppliers')}><span>◈</span>الموردون</button>
         <div className="admin-sidebar-label admin-sidebar-secondary">التواصل والإعدادات</div>
         <button className={tab==='messages'?'active':''} onClick={()=>{setTab('messages');void loadCustomerMessages();}}><span>✉</span>رسائل الزبائن{customerMessages.filter(m=>m.status==='new').length>0&&<b className="sidebar-count">{customerMessages.filter(m=>m.status==='new').length}</b>}</button>
         <button className={tab==='analytics'?'active':''} onClick={()=>setTab('analytics')}><span>▥</span>التقارير والأرقام</button>
@@ -957,7 +959,7 @@ export default function Admin() {
         <div className="admin-sidebar-footer"><span className="sidebar-status-dot"></span>يمكنك البدء من الرئيسية؛ باقي الأقسام عند الحاجة.</div>
       </aside>
       <div className="admin-wrap">
-        <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
+        <div className="admin-title"><div><span className="eyebrow">{tab==='home'?'نظرة عامة':tab==='products'?'إدارة الكتالوج':tab==='orders'?'متابعة المبيعات':tab==='messages'?'التواصل مع الزبائن':tab==='knowledge'?'تطوير المساعد':tab==='suppliers'?'إدارة الموردين':'أداء المتجر'}</span><h1>{tab==='home'?'الرئيسية':tab==='products'?(selectedProductId?'طلبات المنتج':'المنتجات'):tab==='orders'?'الطلبات':tab==='messages'?'رسائل الزبائن':tab==='knowledge'?'معرفة المساعد':tab==='suppliers'?'الموردون':'التحليلات'}</h1><p>{tab==='home'?'ملخص سريع لحالة المتجر وأهم ما يحتاج إلى متابعة.':tab==='products'?'إدارة المنتجات وتفاصيلها والطلبات المرتبطة بها.':tab==='orders'?'راجع الطلبات وتابع حالتها وتفاصيل الزبائن.':tab==='messages'?'تابع رسائل الزبائن والرد عليها خارجياً.':tab==='knowledge'?'راجع المعرفة التي يستخدمها مساعد المتجر.':tab==='suppliers'?'إدارة الموردين ومنتجاتهم وطلبات كل مورد وأسعار التوصيل الخاصة به.':'مؤشرات تشغيلية مبنية على بيانات المتجر.'}</p></div></div>
         {notice && <p className="admin-notice">{notice}</p>}
         {tab==='home' ? <section className="admin-home">
            <div className="admin-home-heading"><div><h2>ماذا تريد أن تفعل؟</h2><p>اختر المهمة مباشرة. كل نوع من الطلبات يبقى منفصلاً عن الآخر.</p></div></div>
@@ -1020,7 +1022,7 @@ export default function Admin() {
           <div className="admin-product-card-actions"><button type="button" className="copy-product-button" disabled={!p.is_published} title={!p.is_published?'انشر المنتج أولاً ليصبح الرابط متاحاً للزبائن':''} onClick={()=>void copyProductLink(p)}>{p.is_published?'⧉ نسخ رابط المنتج':'مسودة — انشر أولاً'}</button><button type="button" className="edit-product-button" disabled={busy} onClick={()=>startEdit(p)}>تعديل</button><button type="button" className="delete-product-button" disabled={busy} onClick={()=>void deleteProduct(p)}>حذف نهائي</button></div>
         </article>)}{!visibleProducts.length&&<p className="state">{products.length?'لا توجد منتجات تطابق البحث.':'لا توجد منتجات بعد.'}</p>}</div>}
         <section className="inventory-settings"><h3>إعدادات المخزون والأصناف</h3><div className="inventory-setting-row"><label>مدة السماح بعد نفاد المخزون (بالساعات)<input type="number" min="1" max="720" value={stockGraceHours} onChange={e=>setStockGraceHours(Number(e.target.value))}/></label><button type="button" className="secondary-button" disabled={savingStockSettings} onClick={()=>void saveStockGrace()}>{savingStockSettings?'جارٍ الحفظ...':'حفظ المدة'}</button></div><p className="panel-subtitle">بعد انتهاء المدة يخفي النظام المنتج تلقائياً. عند إعادة توفير المخزون يعود المنتج للظهور إذا كان منشوراً قبل نفاده.</p><div className="inventory-setting-row"><label>إضافة صنف جديد<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="اسم الصنف"/></label><button type="button" className="secondary-button" onClick={()=>void addCategory()}>إضافة الصنف</button></div><div className="category-admin-list">{categories.map(c=><div key={c.id}><strong>{c.name_ar}</strong><button type="button" className="secondary-button" onClick={()=>void toggleCategory(c)}>{c.is_active?'إيقاف':'تفعيل'}</button></div>)}</div></section>
-      </section> : tab==='orders' ? <section className="admin-panel">
+      </section> : tab==='suppliers' ? <SupplierManagement /> : tab==='orders' ? <section className="admin-panel">
          <div className="product-type-tabs order-source-tabs" aria-label="نوع الطلبات">
            <button type="button" className={orderSourceFilter==='all'?'active':''} onClick={()=>{setOrderSourceFilter('all');setSupplierTrackingFilter('all');}}>كل الطلبات ({orders.length})</button>
            <button type="button" className={orderSourceFilter==='own'?'active':''} onClick={()=>{setOrderSourceFilter('own');setSupplierTrackingFilter('all');}}>منتجات البركة ({orders.filter(o=>!o.supplier_fulfilled).length})</button>
